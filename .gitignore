@@ -1,0 +1,10 @@
+data/
+results/
+runs/
+venv/
+*.npz
+*.pth
+*.log
+__pycache__/
+*.pyc
+.DS_Store
