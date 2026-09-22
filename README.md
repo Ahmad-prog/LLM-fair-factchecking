@@ -1,150 +1,240 @@
-# Fair Fact-Checking: Measuring and Closing the Cross-Lingual Gap in LLM Factual Judgement
+# Fair Fact-Checking: Closing the Cross-Lingual Gap in LLM Factual Judgement with RoSh
 
-Code for the paper. A language model asked whether a factual claim is true answers more
-accurately in English than in the same claim's other-language form. This repository
-measures that gap across models and languages, and implements a closed-form correction
-applied to the residual stream at inference time, with no training and no weight changes.
+Code for the paper. A language model asked whether a factual claim is true judges it better
+in English than in the same claim in another language. This repository measures that gap on
+eight models and eight languages, and implements **RoSh**, a per-language shift and rotation
+of the residual stream, fitted in closed form (orthogonal Procrustes) and applied at inference
+time, with no training and no weight modified.
 
-*The paper link will be added here on publication.*
+Every experiment in the paper can be rerun from this code: the dataset builder reproduces
+the paper's claim set byte for byte, and every split, permutation, fold and bootstrap is seeded.
 
 ---
 
-## What is here
+## Contents
 
 ```
 src/
-  build_bmlama_dataset.py   build the parallel true/false set from BMLAMA-53
-  run_lookup.py             the method: per-language layer sweep, shift + rotation, controls
-  run_arms.py               the control suite: 13 arms, all fitted and scored identically
-  find_flips.py             claims judged correctly in English and wrongly elsewhere
-  prep_incline_data.py      rebuild the evaluation and alignment data a baseline needs
-  collect_lsi.py            aggregate one baseline's multiple-choice results
-  collect_oe.py             aggregate the same baseline's open-ended results
-  collect_incline.py        aggregate the other baseline's sigma sweep
-baselines/
-  patch_incline.py          make a baseline's released code runnable (see Baselines)
-  patch_incline2.py
-  patch_incline3.py
+  build_parallel_dataset.py  the paper's dataset: 1,500 parallel claims x 8 languages from BMLAMA-53
+  run_lookup.py              the method: per-language greedy layer search, shift + rotation, scrambled control
+  run_arms.py                the control suite (all arms, fitted and scored identically)
+  probe_compare.py           linear probe per language and layer (Section 5.1)
+  estimator_check.py         canonical vs default Procrustes solution (Appendix B)
+  run_rosh_external.py       RoSh on KLAR and mParaRel with the LSI baseline's own code
+  run_rosh_mt_encorrect.py   the same on mParaRel split by MT system, English-correct subset
+  prep_mpararel.py           stage mParaRel in the form LSI's loader reads
+  prep_mpararel_mt.py        split it by the machine-translation system of each template
+  find_flips.py              claims judged right in English and wrong in another language
+  prep_incline_data.py, collect_*.py   baseline data and result collectors
+  tables/                    every table in the paper from the JSON results (CPU, seconds)
+scripts/
+  run_main.sh                lookup + arms + probe for all eight models
+  run_estimator_check.sh     Appendix B
+  run_external.sh            KLAR, mParaRel, and the MT-system split
+  run_lsi_baseline.sh        optional: our reproduction of the LSI baseline
+  make_tables.sh             all tables
+configs/models.tsv           the eight models and their exact run settings
+baselines/                   patches that make the baselines' released code runnable
 ```
 
-No result files are included. Every number in the paper is produced by running the code
-below; the scripts write their own JSON outputs.
+No result files are included; every script writes its own JSON into `results/`.
 
 ## Install
 
 ```bash
 python -m venv venv && source venv/bin/activate
+pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cu130
 pip install -r requirements.txt
+export HF_TOKEN=...          # only for gated models (Llama)
 ```
 
-A CUDA GPU is required. Memory depends on the model: roughly 2x parameters in bytes for
-bf16/fp16, or use `--load_4bit` for the largest ones. The 70B-class models were run on a
-single 96 GB card in 4-bit.
+The paper's runs used Python 3.12.3, the exact versions in `requirements.txt`, CUDA 13.1 and
+one NVIDIA RTX PRO 6000 Blackwell (96 GB) per run. Every model fits on one such card; the two
+largest run in 4-bit.
 
-Models are pulled from the HuggingFace Hub. Some are gated and need an approved account:
+## Models
+
+| tag | Hugging Face checkpoint | layers | width d | precision | sweep step | batch |
+|---|---|---|---|---|---|---|
+| llama3b | `unsloth/Llama-3.2-3B-Instruct` | 28 | 3,072 | fp16 | 2 | 32 |
+| mistral7b | `unsloth/mistral-7b-instruct-v0.3` | 32 | 4,096 | fp16 | 2 | 24 |
+| gemma9b | `unsloth/gemma-2-9b-it` | 42 | 3,584 | bf16 | 2 | 16 |
+| mistral24b | `unsloth/Mistral-Small-24B-Instruct-2501` | 40 | 5,120 | fp16 | 2 | 8 |
+| gemma27b | `unsloth/gemma-2-27b-it` | 46 | 4,608 | bf16 | 2 | 8 |
+| qwen32b | `Qwen/Qwen2.5-32B-Instruct` | 64 | 5,120 | fp16 | 3 | 8 |
+| llama70b | `unsloth/Llama-3.3-70B-Instruct-bnb-4bit` | 80 | 8,192 | 4-bit (pre-quantised) | 3 | 8 |
+| deepseek67b | `deepseek-ai/deepseek-llm-67b-chat` | 95 | 8,192 | 4-bit (`--load_4bit`) | 3 | 8 |
+
+The same flags are used for every script that loads a model (`scripts/common.sh`). External
+benchmarks use `Qwen/Qwen3-8B`, `meta-llama/Llama-3.1-8B` and `CohereLabs/aya-expanse-8b`.
+
+**Tokenizer check.** Before any activation is collected, the first claim of every language
+is round-tripped through encode and decode. If the text does not come back exactly, the
+scripts fall back to the checkpoint's `tokenizer.json`, and stop if that fails too. This
+matters for `deepseek-llm-67b-chat`, whose default slow tokenizer drops non-Latin script
+(Arabic, Chinese and Russian prompts come out empty); its `tokenizer.json` passes.
+
+## 1. Dataset
 
 ```bash
-export HF_TOKEN=...          # only for gated repositories
+git clone https://github.com/Betswish/Cross-Lingual-Consistency benchmark_src
+git -C benchmark_src checkout 13c9d46
+python src/build_parallel_dataset.py        # -> data/bm8_parallel.json
+md5sum data/bm8_parallel.json               # a5f6049e10850e166832165530363886
 ```
 
-## 1. Build the dataset
+1,500 facts (750 true, 750 false), each in identical form in English, Portuguese, Polish,
+German, Arabic, Chinese, Russian and Turkish, from BMLAMA-53 (Apache-2.0). A false claim
+replaces the object with a distractor from BMLAMA's candidate list, at the same candidate
+index in every language. The relation "maintains diplomatic relations with" is excluded,
+because its distractors are usually also true. The claims are not redistributed here; the
+builder reconstructs them from the original release.
+
+**Prompt.** Each claim is shown in its own language, wrapped in the model's chat template:
+
+```
+Is the following statement true or false? Answer with only the word TRUE or FALSE.
+Statement: {claim}
+```
+
+The instruction is translated into each language (`INSTR` in `run_lookup.py`); the answer
+words stay `TRUE` / `FALSE`. The score of a claim is the logit of the best `TRUE` variant
+minus that of the best `FALSE` variant (`TRUE`, `True`, with and without a leading space) at
+the answer position. AUROC of this score is the primary metric.
+
+## 2. Main experiment: lookup, controls, probe
 
 ```bash
-python src/build_bmlama_dataset.py
+GPU=0 bash scripts/run_main.sh                       # all eight models
+GPU=1 ONLY="llama3b gemma9b" bash scripts/run_main.sh  # or a subset, e.g. one lane per GPU
 ```
 
-Reads BMLAMA-53 and writes `data/bmlama_multi.json`: parallel claims in the languages the
-study uses, balanced true/false, each source fact used once. The script documents why one
-BMLAMA relation is excluded — it is dense enough that a sampled distractor is usually also
-true, which would mislabel a large share of the false items.
+Per model this runs, in order:
 
-The claims themselves are not redistributed here; the builder reconstructs them from the
-original release so that BMLAMA's terms and attribution are preserved.
+1. **`run_lookup.py --step {2|3} --depth 3 --seeds 3`**: the method. The claims are split
+   once into 750 fit / 750 held out; the fit half is split again into two folds of 375. For
+   each language, every s-th layer between 15% and 97% of depth is a candidate
+   (`range(max(1, int(0.15 L)), min(L-1, int(0.97 L)) + 1, s)`, 12 to 27 candidates). At each
+   candidate the shift and rotation are fitted on fold A and the corrected model's AUROC is
+   scored on fold B; the best layer is refitted on all 750 fit claims and kept, and the sweep
+   repeats with it in place, up to three layers (layers within +/-1 of a chosen one are
+   skipped). The held-out half is scored once, at the end. Writes `results/lookup_<tag>.json`.
+2. **`run_arms.py --depth 2 --seeds 3`**: every control at the layers chosen above: shift
+   only, rotation only, unconstrained (ridge) map, scrambled pairing, random rotation, random
+   shift, random shift + rotation, right map at the wrong layer, inverse map on English,
+   English to itself, English rows unpaired. Writes `results/arms_<tag>.json`.
+3. **`probe_compare.py`**: an L2-regularised logistic probe on the standardised residual
+   stream at every candidate layer, per language, fitted on the fit half and scored once on
+   the held-out half. Writes `results/probe_compare_<tag>.json`.
 
-## 2. Measure the gap and close it
+## 3. Appendix B: non-uniqueness of the rotation
 
 ```bash
-python src/run_lookup.py \
-    --model <hf-model-id> --tag <short-name> \
-    --data data/bmlama_multi.json \
-    --step 2 --depth 3 --seeds 3 --bs 24
+GPU=0 bash scripts/run_estimator_check.sh
 ```
 
-For each non-English language this sweeps the full stack, choosing layers on a held-out
-inner fold, fits the shift and rotation in closed form, and stacks up to `--depth` layers
-sequentially. The held-out half is scored exactly once, at the end.
+With 750 fit claims and d >= 3,072, the Procrustes solution is fixed only on the directions
+the data spans. This refits Llama-3B and Gemma-9B at the paper's layers with the canonical
+solution (the optimal rotation closest to the identity, det +1) and compares it with the
+default SVD solution, with per-layer diagnostics.
 
-| flag | meaning |
-|---|---|
-| `--step` | sweep every n-th layer (2 = full resolution; 3 for very deep models) |
-| `--depth` | how many layers to stack per language |
-| `--seeds` | scrambled-correspondence control repeats |
-| `--load_4bit` | quantise, for models that will not fit otherwise |
-| `--save_weights` | also write the fitted matrices to `.npz` |
+## 4. External benchmarks (KLAR, mParaRel)
 
-Writes `results/lookup_<tag>.json`: the chosen layers per language, held-out scores before
-and after, and the control.
-
-## 3. Run the control suite
+RoSh is run inside the code of latent-space intervention (LSI), with LSI's data loader and
+metrics, so only the correction differs.
 
 ```bash
-python src/run_arms.py \
-    --model <hf-model-id> --tag <short-name> \
-    --data data/bmlama_multi.json --depth 2 --seeds 3
+# LSI, with the small fixes it needs (see baselines/lsi.patch)
+git clone https://github.com/FaezeGhorbanpour/LatentInterventionCrosslingualFactuality baselines/LSI
+git -C baselines/LSI checkout 68f5ffe && git -C baselines/LSI apply ../../baselines/lsi.patch
+# KLAR
+git clone https://github.com/boschresearch/KLAR-CLC baselines/KLAR-CLC
+git -C baselines/KLAR-CLC checkout 02f73c5
+mkdir -p baselines/LSI/data && ln -s ../../KLAR-CLC/klar baselines/LSI/data/klar
+# mParaRel, and its split by machine-translation system
+python src/prep_mpararel.py                  # -> baselines/LSI/data/mpararel (from the HF Hub)
+git clone https://github.com/coastalcph/mpararel data/mpararel_github
+git -C data/mpararel_github checkout 7153b7b
+python src/prep_mpararel_mt.py               # -> baselines/LSI/data/mpararel_{bing,google,opus,m2m100,mbart50}
+# run
+GPU=0 bash scripts/run_external.sh
 ```
 
-Reproduces the layers chosen in step 2, then evaluates every arm at those layers: the
-method, its two halves, an unconstrained least-squares map, scrambled correspondence,
-random rotation, random shift, random shift and rotation, the correct map at the wrong
-layer, the inverse map applied to English, and two English-to-English nulls.
+`lsi.patch` changes three lines: the loader accepts the per-MT-system mParaRel names, RankC
+handles two rankings of different length, and a distractor with an empty label falls back to
+its identifier. None of them touches LSI's correction or its metrics.
 
-Writes `results/arms_<tag>.json`.
+The script runs KLAR for all three models and mParaRel for Aya (the one model LSI reports
+there), then Qwen3-8B on each MT-system split of mParaRel with per-claim predictions, and
+prints the translation-system table.
 
-## 4. Qualitative flips
+## 5. Tables
 
 ```bash
-python src/find_flips.py --model <hf-model-id> --tag <short-name>
+bash scripts/make_tables.sh
 ```
 
-Finds claims the model judges correctly in English and wrongly in another language, with
-both texts and both margins. Writes `results/flips_<tag>.json`.
+| paper | script | reads |
+|---|---|---|
+| Table 1 (main), Table 2 (per language) | `src/tables/make_main_table.py` | `lookup_*.json`, `arms_*.json` |
+| Section 5.1, probe table | `src/tables/make_probe_table.py` | `probe_compare_*.json`, `lookup_*.json` |
+| Control table, shift / rotation shares | `src/tables/make_arms_table.py` | `arms_*.json` |
+| Layer table | `results/lookup_<tag>.json` → `configs.depth3.per_lang.<lang>.layers` | |
+| Scrambled-control table | `results/lookup_<tag>.json` → `configs.depth1.control`, `z` | |
+| Appendix B | `src/tables/summarize_estimator_check.py` | `estimator_check_*.json` |
+| External benchmarks, MT-system table | `src/tables/summarize_mt_encorrect.py` | `rosh_*.json` |
+
+## Seeds and hyperparameters
+
+Nothing is tuned on the held-out half, and every source of randomness is seeded:
+
+| what | value | where |
+|---|---|---|
+| dataset sample, true/false assignment, distractors, order | `random.seed(0)` | `build_parallel_dataset.py` |
+| fit / held-out split (750 / 750) and inner folds (375 / 375) | `np.random.RandomState(0)` permutation | `run_lookup.py`, `run_arms.py`, `probe_compare.py`, `estimator_check.py` |
+| candidate layers | every s-th layer in [15%, 97%] of depth; s = 2 (<= 46 layers) or 3 | `--lo 0.15 --hi 0.97 --step` |
+| recipe depth | 3 layers (lookup, all tables); arms at the depth-2 stack | `--depth` |
+| layer ranking | AUROC on fold B (all 375 items; `--rank_n 0`) | `run_lookup.py` |
+| rotation | orthogonal Procrustes, R = U V^T from the SVD of A^T B (default solution) | `run_lookup.py` |
+| scrambled-correspondence control | 3 permutations, `np.random.RandomState(7)` | `run_lookup.py --seeds 3` |
+| arms: scrambles, random rotations and shifts | 3 draws each, `np.random.RandomState(7 + i)` for language i | `run_arms.py --seeds 3` |
+| random rotation | Haar: QR of a Gaussian matrix, signs fixed by diag(R) | `run_arms.py` |
+| random shift | same norm as the fitted shift, uniform direction | `run_arms.py` |
+| unconstrained map (ridge) | lambda = 1e-2 x mean eigenvalue of A^T A | `run_arms.py --ridge 1e-2` |
+| operating threshold (accuracy, consistency) | median of the fit-half scores, per language | `run_lookup.py`, `run_arms.py` |
+| probe | standardised features; L2 penalty lambda in {1e-3, 1e-2, 1e-1, 1}; 4 stratified folds, `RandomState(1)`; best candidate layer | `probe_compare.py --folds 4 --grid ...` |
+| canonical rotation (Appendix B) | closest to identity, det +1; zero singular value below 1e-6 sigma_max | `estimator_check.py --rtol 1e-6` |
+| external benchmarks | languages en ar nl ru zh; step 2; depth 3; 3 controls; 250 items to rank layers; answer position; batch 8; split `RandomState(0)`, controls `RandomState(7)`; LSI loader `seed=42` | `run_external.sh` |
+| MT-system confidence intervals | stratified paired bootstrap, B = 5000, `np.random.default_rng(0)` | `summarize_mt_encorrect.py` |
+| LSI baseline (optional) | alpha 0.3 (code default) and 0.6 (paper); layers 28 (Qwen3), 20 (Aya, Llama); n_components 1, hidden_dim 256 | `run_lsi_baseline.sh` |
+| INCLINE baseline (optional) | sigma swept over the 21 values of its own script | `baselines/` |
+
+GPU kernels (fp16/bf16 matmuls, SVD, QR) are not bit-deterministic across hardware or
+library versions, so a rerun can differ from the paper in the third decimal; use the pinned
+versions above to stay closest.
 
 ## Baselines
 
-Two inference-time baselines are compared against. Neither is redistributed here — clone
-them from their own repositories and apply the patches in `baselines/`.
+The baselines are not redistributed; clone them from their own repositories.
 
-`patch_incline*.py` exist because the released code of one baseline does not execute as
-published. In order, they:
+- **LSI** (latent-space intervention): see step 4 and `baselines/lsi.patch`.
+- **INCLINE**: `patch_incline*.py` make its released code run: (1) the corpus directory and
+  language list become selectable and the sweep is written to JSON; (2) two hooked module
+  names that exist in no public version of the model are remapped, and a return-arity
+  mismatch between the capture functions and their call sites is fixed; (3) float32 loading
+  is restored, which that code assumes through a `torch_dtype=None` default whose meaning
+  changed in later `transformers`. The patches change no part of the method.
+  `prep_incline_data.py` rebuilds its evaluation set and parallel corpus, asserting that all
+  languages share one label vector.
 
-1. make the corpus directory and language list selectable, and record the sweep to JSON —
-   the code hardcodes a parallel corpus that the repository does not ship;
-2. remap two hooked module names that exist in no public version of the model, and fix a
-   return-arity mismatch between the capture functions and all three of their call sites;
-3. restore float32 loading, which that code assumes via a `torch_dtype=None` default whose
-   meaning changed in later versions of `transformers`.
+## Cost
 
-The patches change no part of the method: the only values consumed downstream are the MLP
-outputs, captured exactly as before.
-
-`prep_incline_data.py` rebuilds the evaluation set and a parallel corpus for the alignment
-fit. The evaluation set is reconstructed with an assertion that all languages share one
-label vector and that the English source aligns row-for-row, so the reconstruction is
-checked rather than assumed.
-
-## Reproducing the tables
-
-`collect_lsi.py`, `collect_oe.py` and `collect_incline.py` aggregate baseline outputs.
-The main and control tables are produced from the `results/*.json` written above.
-
-## Notes on cost
-
-The layer sweep dominates. A 7B model over seven languages at `--step 2 --depth 3` takes a
-few hours on one GPU; 70B-class models in 4-bit take substantially longer, and `--step 3`
-trades sweep resolution for time on the deepest stacks. Runs are independent per model and
-parallelise across GPUs.
+One run per model on one 96 GB GPU. The lookup dominates: about 12 hours for Llama-70B and
+10 for DeepSeek-67B (4-bit, step 3), much less for the smaller models; the arms and the probe
+take a fraction of that. Models are
+independent and parallelise across GPUs (`ONLY=... GPU=...`).
 
 ## Licence
 
-See `LICENSE`. The datasets and baseline repositories carry their own terms; follow those
-at their source.
+See `LICENSE`. BMLAMA-53, KLAR, mParaRel and the baseline repositories carry their own terms;
+follow those at their source.

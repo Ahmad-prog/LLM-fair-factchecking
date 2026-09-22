@@ -1,17 +1,17 @@
-# Core. Versions are lower bounds: the pipeline was developed against torch 2.8 /
-# transformers 5.x. Pin exactly if you need bit-identical activations, since fp16
-# batching and tokenizer defaults both move between releases.
-torch>=2.4
-transformers>=4.44
-huggingface_hub>=0.24
-numpy>=1.26
-scipy>=1.11
-pandas>=2.0
-datasets>=2.20
-tqdm>=4.66
+# Exact versions of the environment every number in the paper was produced with
+# (Python 3.12.3, CUDA 13.1, one NVIDIA RTX PRO 6000 Blackwell 96 GB per run).
+# Newer versions should work; pin these for bit-identical activations, since fp16 batching
+# and tokenizer defaults both change between releases.
+torch==2.14.0
+transformers==5.17.0
+accelerate==1.15.0          # device_map loading
+tokenizers==0.23.2
+huggingface_hub==1.31.0
+numpy==2.5.3
+datasets==5.0.1             # external benchmarks (mParaRel staging, LSI loader)
 
-# Optional: only needed for --load_4bit on the largest models
-bitsandbytes>=0.43
+# Only for the 4-bit models (Llama-70B is pre-quantised; DeepSeek-67B uses --load_4bit)
+bitsandbytes==0.50.2
 
-# Optional: only for the baseline reproductions in baselines/
+# Only for the INCLINE baseline reproduction in baselines/
 # baukit @ git+https://github.com/davidbau/baukit.git

@@ -1,0 +1,39 @@
+diff --git a/data_loader.py b/data_loader.py
+index 29f5596..f1d3466 100644
+--- a/data_loader.py
++++ b/data_loader.py
+@@ -31,7 +31,7 @@ def load_dataset(
+         return load_klar(data_path, languages, relations, mode, embed_target=embed_target, seed=seed)
+     elif data_name == "mmmlu":
+         return load_mmmlu(data_dir, languages, relations, mode, embed_target=embed_target, seed=seed)
+-    elif data_name == "mpararel":
++    elif data_name.startswith("mpararel"):
+         data_path = os.path.join(data_dir, data_name)
+         return load_mpararel(data_path, languages, relations, mode, embed_target=embed_target, seed=seed)
+     elif data_name == "eclektic":
+diff --git a/experiments/inconsistency_metrics.py b/experiments/inconsistency_metrics.py
+index 40898b6..6f7a05b 100644
+--- a/experiments/inconsistency_metrics.py
++++ b/experiments/inconsistency_metrics.py
+@@ -175,7 +175,7 @@ def compute_rankc(rankings_a, rankings_b):
+     """RankC between two languages. Eq. 6 from Qi et al. (2023 EMNLP)."""
+     consistencies = []
+     for ra, rb in zip(rankings_a, rankings_b):
+-        N     = len(ra)
++        N     = min(len(ra), len(rb))
+         denom = sum(math.exp(N - k) for k in range(1, N + 1))
+         w     = [math.exp(N - j) / denom for j in range(1, N + 1)]
+         c     = 0.0
+diff --git a/load_mpararel.py b/load_mpararel.py
+index 4404ea8..dfd0094 100644
+--- a/load_mpararel.py
++++ b/load_mpararel.py
+@@ -201,7 +201,7 @@ def load_mpararel(
+                 correct_obj = entry["obj_label"][0] if entry["obj_label"] else ""
+ 
+                 distractors = [
+-                    pool[rel][d][lang].get("obj_label", [d])[0]
++                    (pool[rel][d][lang].get("obj_label") or [d])[0]
+                     for d in distractor_map[rel][sub_uri]
+                 ]
+                 correct_pos    = correct_pos_map[rel][sub_uri]
