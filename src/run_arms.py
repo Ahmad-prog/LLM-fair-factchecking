@@ -43,6 +43,7 @@ ap.add_argument('--dtype', default='float16', choices=['float16', 'bfloat16'])
 ap.add_argument('--load_4bit', action='store_true')
 ap.add_argument('--no_remote_code', action='store_true')
 ap.add_argument('--limit', type=int, default=0, help='smoke test on the first n facts')
+ap.add_argument('--out_suffix', default='', help='e.g. _d3: write results/arms_<tag>_d3.json')
 args = ap.parse_args()
 
 import torch
@@ -69,7 +70,7 @@ N = len(data)
 
 # Skip a model that is already finished. Llama-70B is started by hand on a spare GPU while
 # DeepSeek-67B still holds its lane, so the lane must not run it a second time.
-_done = f'results/arms_{args.tag}.json'
+_done = f'results/arms_{args.tag}{args.out_suffix}.json'
 if not args.limit and os.path.exists(_done):
     try:
         _p = json.load(open(_done, encoding='utf-8'))
@@ -368,7 +369,7 @@ res = dict(model=args.model, tag=args.tag, L=L, hidden=H, N=N, depth=args.depth,
 def save():
     os.makedirs('results', exist_ok=True)
     suf = f'_smoke{args.limit}' if args.limit else ''
-    json.dump(res, open(f'results/arms_{args.tag}{suf}.json', 'w'), indent=1)
+    json.dump(res, open(f'results/arms_{args.tag}{suf}{args.out_suffix}.json', 'w'), indent=1)
 
 
 ORDER = list(STACK_OF)

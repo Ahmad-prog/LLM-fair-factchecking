@@ -28,6 +28,7 @@ src/
   prep_incline_data.py, collect_*.py   baseline data and result collectors
   tables/                    every table in the paper from the JSON results (CPU, seconds)
 scripts/
+  run_revision.sh            revision experiments (section 6)
   run_main.sh                lookup + arms + probe for all eight models
   run_estimator_check.sh     Appendix B
   run_external.sh            KLAR, mParaRel, and the MT-system split
@@ -183,6 +184,44 @@ bash scripts/make_tables.sh
 | Scrambled-control table | `results/lookup_<tag>.json` → `configs.depth1.control`, `z` | |
 | Appendix B | `src/tables/summarize_estimator_check.py` | `estimator_check_*.json` |
 | External benchmarks, MT-system table | `src/tables/summarize_mt_encorrect.py` | `rosh_*.json` |
+
+## 6. Revision experiments
+
+Added during the discussion period. All are driven by `scripts/run_revision.sh` and use the
+same models, flags and protocol as the main run.
+
+```bash
+export FACTCHECK_API_KEY=...                       # Google Fact Check Tools API key (free)
+GPU=0 bash scripts/run_revision.sh rerun            # Appendix Q: per-claim scores, three splits
+GPU=0 bash scripts/run_revision.sh analyse          # Appendix Q and A numbers, real-activation figure
+GPU=0 bash scripts/run_revision.sh factcheck        # Appendix I: 570 real fact-checked claims
+GPU=0 bash scripts/run_revision.sh arms3            # Appendix P, Table 18: controls at three layers
+```
+
+| paper | script | writes |
+|---|---|---|
+| App. I data: fetch, whitelist filter, NLLB-200 translation | `fetch_factcheck.py`, `fetch_factcheck_big.py`, `build_fc_clean.py` | `data/fc_clean_multi.json` |
+| App. I table: the whole procedure on 570 claims | `run_lookup_fc.py --data data/fc_clean_multi.json --save_scores` | `results/lookup_fc_<m>.json`, `scores_fc_<m>.npz` |
+| App. I intervals | `boot_fc.py`, `boot_cmp.py` | stdout |
+| App. I explanations: size, translation, fitting data | `make_bmsub.py` + `run_lookup_fc.py`; `retranslate_aya.py`; `eval_transfer.py`; `build_fc_aux.py` + `run_lookup_aux.py --aux_data data/fc_aux_parallel.json`; `fit_vs_heldout.py` | `results/lookup_bmsub_<m>.json`, `fc_translation_fidelity.json`, `transfer_<m>.json`, `lookup_fcaux_llama3b.json` |
+| App. Q: re-run, split 0 (all models) and splits 1, 2 (six models) | `run_lookup_rs.py --split_seed s --ctrl_seeds_final 20 --save_scores` | `results/lookup_rs<s>_<m>.json`, `scores_rs<s>_<m>.npz` |
+| App. Q tables: intervals, Holm, splits, 20 controls, argmax | `analyze_rs.py`, `export_rs.py` | stdout, `results/rs_summary.json` |
+| App. Q real-activation figure | `fig_capture.py` | `results/fig_real_rs0_llama3b.npz` |
+| App. A overlap between the halves | `leak_check.py` | stdout |
+| App. P Table 18: every arm at three layers | `run_arms.py --depth 3 --out_suffix _d3` | `results/arms_<m>_d3.json` |
+
+`run_lookup_fc.py`, `run_lookup_rs.py` and `run_lookup_aux.py` are `run_lookup.py` with per-claim scores saved
+(`--save_scores`); `run_lookup_aux.py` also adds unlabelled parallel claims to every map fit (`--aux_data`); `run_lookup_rs.py` also takes the split seed and the number of scrambled
+controls on the final recipe, and records the raw argmax verdict (1 TRUE, 0 FALSE, -1 neither).
+Split 0 is the paper's split; it is not bit-identical to the main run because the re-run used a
+newer PyTorch (every entry of Table 2 is reproduced within 0.004).
+
+| what | value | where |
+|---|---|---|
+| re-run splits | `np.random.RandomState(s)`, s = 0 (the paper's), 1, 2 | `run_lookup_rs.py --split_seed` |
+| scrambled controls on the final recipe | 20, `np.random.RandomState(7)` | `run_lookup_rs.py --ctrl_seeds_final 20` |
+| bootstrap | 2,000 resamples of the held-out claims, one resample shared by every language and model, `RandomState(0)`; Holm over the 56 cells | `analyze_rs.py`, `boot_fc.py`, `boot_cmp.py` |
+| fact-check set | `random.seed(0)` balance to 285 / 285; split `RandomState(0)` 285 / 285 | `build_fc_clean.py`, `run_lookup_fc.py` |
 
 ## Seeds and hyperparameters
 
