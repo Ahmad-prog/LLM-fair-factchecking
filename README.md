@@ -27,6 +27,10 @@ src/
   find_flips.py              claims judged right in English and wrong in another language
   prep_incline_data.py, collect_*.py   baseline data and result collectors
   tables/                    every table in the paper from the JSON results (CPU, seconds)
+  run_orbit.py               ORBIT baseline on the paper's split (section 7)
+  nllb600_translate.py       every claim translated into English with NLLB-200-distilled-600M (section 7)
+  rb_score_bt.py, rb_native.py  untouched-model scores on the original and the translated claims (section 7)
+  tables/six_languages.py    every headline number on six languages, for RoSh, ORBIT and the pivot (section 7)
 scripts/
   run_revision.sh            revision experiments (section 6)
   run_main.sh                lookup + arms + probe for all eight models
@@ -34,6 +38,7 @@ scripts/
   run_external.sh            KLAR, mParaRel, and the MT-system split
   run_lsi_baseline.sh        optional: our reproduction of the LSI baseline
   make_tables.sh             all tables
+  run_acl_baselines.sh       ORBIT, pivot translation and the six-language tables (section 7)
 configs/models.tsv           the eight models and their exact run settings
 baselines/                   patches that make the baselines' released code runnable
 ```
@@ -223,6 +228,51 @@ newer PyTorch (every entry of Table 2 is reproduced within 0.004).
 | bootstrap | 2,000 resamples of the held-out claims, one resample shared by every language and model, `RandomState(0)`; Holm over the 56 cells | `analyze_rs.py`, `boot_fc.py`, `boot_cmp.py` |
 | fact-check set | `random.seed(0)` balance to 285 / 285; split `RandomState(0)` 285 / 285 | `build_fc_clean.py`, `run_lookup_fc.py` |
 
+## 7. Baselines from ORBIT, and six languages
+
+Two baselines taken from ORBIT (offset-based activation steering for cross-lingual fact
+verification, ICLR 2027), run on the paper's split, and every headline number recomputed on six
+non-English languages (Portuguese, Polish, German, Chinese, Russian, Turkish; Arabic left out).
+
+```bash
+GPU=0 bash scripts/run_acl_baselines.sh orbit     # ORBIT: one layer + one lambda per model, tuned on the fit half
+GPU=0 bash scripts/run_acl_baselines.sh pivot     # translate each claim with NLLB-200-distilled-600M, judge the English
+bash scripts/run_acl_baselines.sh tables          # six-language table for RoSh, ORBIT and the pivot (CPU)
+```
+
+| what | script | writes |
+|---|---|---|
+| ORBIT on the paper's split | `run_orbit.py --step <s> --save_scores` | `results/orbit_<m>.json`, `orbit_scores_<m>.npz` |
+| pivot translation, NLLB-200-distilled-600M | `nllb600_translate.py` | `data/bm8_backtr600.json`, `results/nllb600_backtr_quality.json` (chrF per language) |
+| untouched model on the original claims and on the translations | `rb_score_bt.py --modes orig,tt --bt data/bm8_backtr600.json` | `results/rb_scores_nllb600_<m>.json` |
+| six-language numbers: gap, gap closed, gain, cells lowered, head-to-head cells, probe, controls | `tables/six_languages.py` | stdout, `results/six_languages.json` |
+
+**ORBIT.** Reimplemented from the paper (no code had been released when we ran it), for our
+text-only, evidence-free task. Per claim in the fitting set, the mean hidden state over the claim
+tokens in English minus the same in the target language; the vectors are sign-aligned to the
+mean of the first 16 and averaged (no labels). At inference lambda times this vector is added to
+every claim token at one layer; English is never shifted. ORBIT chooses one layer and one lambda
+per model on labelled validation data; here they are chosen on the fit half only, as RoSh chooses
+its layers: vectors from fold A, mean non-English AUROC on fold B, then refitted on all 750
+fitting claims and scored once on the held-out 750. The search is generous to ORBIT: RoSh's
+candidate layers plus ORBIT's own relative depths, and lambda from ORBIT's grid (0.05 to 0.5)
+plus a log scale to 50, with an edge rule that keeps trying 100, 200, 500 while the best lambda is
+the largest tried. With ORBIT's own grid alone (`orbit_grid` in the output) it barely moves our
+models. `orbit_perlang` (layer and lambda per language) is reported in the same file.
+
+**Pivot translation.** ORBIT's setting: NLLB-200-distilled-600M, beam search with 4 beams,
+repetition penalty 1.15, no repeated trigram; the model then judges the English translation with
+the English prompt. `orig` (the paper's prompt on the original claim) is that run's untouched
+baseline, and is checked against `results/scores_rs0_<m>.npz` when section 6 has been run.
+
+**Six languages.** `six_languages.py` reads only result files the scripts above and sections 2
+and 6 write. Gap = English AUROC minus the mean AUROC of the other languages, per model, held-out
+half; gap closed = per-model share, capped at 100%, averaged over models (the value from the mean
+gaps is printed as well); gain = mean non-English AUROC after minus before, each method against its
+own run's untouched baseline; a cell (model x language) is lowered if its AUROC falls, a tie within
+0.003. `--langs pt,pl,de,ar,zh,ru,tr` reproduces the seven-language numbers
+(gap 0.050 to 0.015, 68% closed; Table 1 with Arabic), which checks the script.
+
 ## Seeds and hyperparameters
 
 Nothing is tuned on the held-out half, and every source of randomness is seeded:
@@ -246,6 +296,8 @@ Nothing is tuned on the held-out half, and every source of randomness is seeded:
 | external benchmarks | languages en ar nl ru zh; step 2; depth 3; 3 controls; 250 items to rank layers; answer position; batch 8; split `RandomState(0)`, controls `RandomState(7)`; LSI loader `seed=42` | `run_external.sh` |
 | MT-system confidence intervals | stratified paired bootstrap, B = 5000, `np.random.default_rng(0)` | `summarize_mt_encorrect.py` |
 | LSI baseline (optional) | alpha 0.3 (code default) and 0.6 (paper); layers 28 (Qwen3), 20 (Aya, Llama); n_components 1, hidden_dim 256 | `run_lsi_baseline.sh` |
+| ORBIT search | folds A / B of the fit half as above; reference = first 16 vectors; lambda in {0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 1, 2, 5, 10, 20, 50}, stage (a) {0.1, 1, 10} at every layer, stage (b) all at the 3 best layers, edge rule {100, 200, 500} | `run_orbit.py` |
+| pivot translation | NLLB-200-distilled-600M, 4 beams, repetition penalty 1.15, no_repeat_ngram_size 3, max length 256 | `nllb600_translate.py` |
 | INCLINE baseline (optional) | sigma swept over the 21 values of its own script | `baselines/` |
 
 GPU kernels (fp16/bf16 matmuls, SVD, QR) are not bit-deterministic across hardware or
