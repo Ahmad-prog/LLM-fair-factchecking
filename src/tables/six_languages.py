@@ -14,9 +14,13 @@ Definitions (as in the paper):
   gap        = English AUROC - mean AUROC of the non-English languages, per model, held-out half
   gap closed = (gap before - gap after) / gap before per model, capped at 100%; the Mean row averages the
                per-model values (the value from the mean gaps is printed too)
+  closed (mean gaps, overshoot as 0) = 1 - sum over models of max(gap after, 0) / sum of gap before: the gap of
+               the model averages, with a model that ends above English counted as zero gap (the measure the
+               ACL abstract uses: RoSh 75%, ORBIT 50%, pivot 52% on six languages)
   gain       = mean non-English AUROC after - before, per model; ORBIT and the pivot are measured against
                their own run's untouched baseline, RoSh against the paper's
-  cells      = model x language pairs; a cell is "lowered" if AUROC after < before; "tie" within 0.003
+  cells      = model x language pairs; a cell is "lowered" if AUROC after < before; "tie" within 0.003;
+               "lowered > 0.01" counts cells that lose more than one AUROC point
 
 Run with --langs pt,pl,de,ar,zh,ru,tr to reproduce the 7-language numbers (Table 1 with Arabic)
 (gap 0.050 -> 0.015, 68% closed), which checks the script.
@@ -51,11 +55,12 @@ def summarise(rows, cells):
         gap_before=mean(gb), gap_after=mean(ga),
         closed_mean_of_models=mean(closed(x, y) for x, y in zip(gb, ga)),
         closed_from_mean_gaps=1 - mean(ga) / mean(gb),
+        closed_mean_gaps_overshoot0=1 - sum(max(x, 0.0) for x in ga) / sum(gb),
         models_improved=sum(r[3] > r[2] for r in rows),
         per_model={dict(MODELS)[t]: dict(en=en, before=b, after=a, gap_before=en - b, gap_after=en - a,
                                          closed=closed(en - b, en - a)) for t, en, b, a in rows},
         cells=dict(n=len(d), improved=sum(x > 0 for x in d), lowered=sum(x < 0 for x in d),
-                   lowered_beyond_tie=sum(x < -TIE for x in d), worst=min(d),
+                   lowered_beyond_tie=sum(x < -TIE for x in d), lowered_over_001=sum(x < -0.01 for x in d), worst=min(d),
                    worst_cell=f"{dict(MODELS)[worst[0][0]]} {worst[0][1]} {worst[1][0]:.3f} -> {worst[1][1]:.3f}"),
     )
 
@@ -151,7 +156,7 @@ def main():
             out[name] = f"missing: {e.filename}"
 
     print(f"languages: {', '.join(langs)}  ({len(langs)} non-English)")
-    print(f"{'':14s} {'before':>7s} {'after':>7s} {'gain':>7s} {'gap':>15s} {'closed':>7s} {'cells lowered (worst)':>24s}")
+    print(f"{'':14s} {'before':>7s} {'after':>7s} {'gain':>7s} {'gap':>15s} {'closed':>7s} {'closed*':>7s} {'cells lowered (worst)':>24s} {'> 0.01':>6s}")
     for name in ("rosh", "orbit", "pivot_nllb600"):
         s = out[name]
         if isinstance(s, str):
@@ -160,7 +165,8 @@ def main():
         c = s["cells"]
         print(f"{name:14s} {s['before']:7.3f} {s['after']:7.3f} {s['gain']:+7.3f} "
               f"{s['gap_before']:+.3f} -> {s['gap_after']:+.3f} {s['closed_mean_of_models']:6.0%} "
-              f"{c['lowered']:>3d}/{c['n']} ({c['worst']:+.3f})")
+              f"{s['closed_mean_gaps_overshoot0']:7.0%} {c['lowered']:>3d}/{c['n']} ({c['worst']:+.4f}) {c['lowered_over_001']:>6d}")
+    print("closed = per-model share capped at 100%, averaged (paper); closed* = from the mean gaps, overshoot past English as 0 (ACL abstract)")
     print("RoSh per model:")
     for m, v in out["rosh"]["per_model"].items():
         print(f"  {m:13s} EN {v['en']:.3f}  {v['before']:.3f} -> {v['after']:.3f}  gap {v['gap_before']:+.3f} -> {v['gap_after']:+.3f}  closed {v['closed']:.0%}")

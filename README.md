@@ -31,6 +31,8 @@ src/
   nllb600_translate.py       every claim translated into English with NLLB-200-distilled-600M (section 7)
   rb_score_bt.py, rb_native.py  untouched-model scores on the original and the translated claims (section 7)
   tables/six_languages.py    every headline number on six languages, for RoSh, ORBIT and the pivot (section 7)
+  run_ext_baselines.py       ORBIT and the NLLB pivot on KLAR and mParaRel (section 7)
+  tables/ext_benchmarks.py   RoSh vs ORBIT vs the pivot on KLAR and mParaRel, with and without Arabic (section 7)
 scripts/
   run_revision.sh            revision experiments (section 6)
   run_main.sh                lookup + arms + probe for all eight models
@@ -39,6 +41,7 @@ scripts/
   run_lsi_baseline.sh        optional: our reproduction of the LSI baseline
   make_tables.sh             all tables
   run_acl_baselines.sh       ORBIT, pivot translation and the six-language tables (section 7)
+  run_ext_baselines.sh       ORBIT and the pivot on the external benchmarks, and their table (section 7)
 configs/models.tsv           the eight models and their exact run settings
 baselines/                   patches that make the baselines' released code runnable
 ```
@@ -272,6 +275,45 @@ gaps is printed as well); gain = mean non-English AUROC after minus before, each
 own run's untouched baseline; a cell (model x language) is lowered if its AUROC falls, a tie within
 0.003. `--langs pt,pl,de,ar,zh,ru,tr` reproduces the seven-language numbers
 (gap 0.050 to 0.015, 68% closed; Table 1 with Arabic), which checks the script.
+
+**Gap closed in the ACL abstract.** `six_languages.py` also prints `closed*` = 1 - (sum over models of
+max(gap after, 0)) / (sum of gap before): the gap of the model averages, with a model that ends
+above English counted as zero gap (RoSh 75%, ORBIT 50%, pivot 52% on six languages; 68%, 46%, 65%
+with Arabic), and the number of cells that lose more than one AUROC point (0, 3, 9).
+
+### External benchmarks with the same two baselines
+
+ORBIT and the NLLB pivot on KLAR and mParaRel (section 4), with the same LSI data loader,
+multiple-choice prompts, split (RandomState(0), half fit / half held-out) and scorer as the RoSh
+runs there; each run also scores the untouched model, which reproduces the RoSh files' `before`.
+
+```bash
+GPU=0 bash scripts/run_ext_baselines.sh orbit   # ORBIT on KLAR (3 models) and mParaRel (Aya)
+GPU=0 bash scripts/run_ext_baselines.sh pivot   # NLLB translation of each prompt, then the untouched model
+bash scripts/run_ext_baselines.sh table         # RoSh vs ORBIT vs NLLB, with and without Arabic (CPU)
+```
+
+| what | script | writes |
+|---|---|---|
+| ORBIT and the pivot on KLAR / mParaRel | `run_ext_baselines.py --method orbit\|nllb` | `results/ext_<method>_<data>_<m>.json` (accuracy, predictions and agreement with English per language, before and after), `results/ext_nllb_translations_<data>.json` |
+| comparison table | `tables/ext_benchmarks.py` | stdout, `results/ext_table.json` |
+
+**ORBIT here** follows `run_orbit.py`: the offset is computed over, and added to, the question and
+option tokens (the answer cue after the options is never shifted); one layer and one lambda per
+model chosen on the fit half by fold-B multiple-choice accuracy (same layer set, lambda grid and
+edge rule). Variants: `orbit` (selection over all non-English languages), `orbit_noar` (without
+Arabic), `orbit_grid` (lambda <= 0.5), `orbit_perlang`. `--selftest` checks the spans, that the
+re-implemented scorer equals LSI's `get_mc_accuracy`, and that the hook touches only those tokens.
+
+**The pivot here** translates each prompt's question and four options as one block with
+NLLB-200-distilled-600M (ORBIT's decoding settings) and splits the output at the A)-D) markers;
+where the markers are lost it translates the question and each option separately (translated one
+by one, one-word option names are often hallucinated). The rebuilt prompt uses the English item's
+own separator and answer cue; the correct letter is unchanged.
+
+**Note on KLAR's Arabic prompts.** In about 48% of them the answer cue sits inside the question
+line, before the options, so the prompt ends on option D; the untouched models score far lower on
+these prompts than on the other Arabic ones. `tables/ext_benchmarks.py` reports both parts.
 
 ## Seeds and hyperparameters
 
