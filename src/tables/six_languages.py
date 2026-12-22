@@ -7,7 +7,9 @@ Reads only result files the other scripts write, on CPU, in seconds:
   results/lookup_<m>.json            RoSh (run_lookup.py): configs.depth3.per_lang.<l>.{auroc_before, auroc}, baseline_en
   results/probe_compare_<m>.json     linear probe (probe_compare.py): per_lang.<l>.{probe_best, baseline}
   results/arms_<m>.json              controls (run_arms.py, depth 2): arms.<l>.<arm>.auroc
-  results/orbit_<m>.json             ORBIT baseline (run_orbit.py): baseline.{en, per_lang}, heldout.orbit.per_lang.<l>.auroc
+  results/orbit_<m>.json             ORBIT baseline (run_orbit.py): baseline.{en, per_lang}, heldout.<variant>.per_lang.<l>.auroc;
+                                     variant orbit_noar (layer and lambda chosen on the six languages) when Arabic is left
+                                     out, orbit (chosen over all seven) when it is included
   results/rb_scores_nllb600_<m>.json pivot translation (rb_score_bt.py): results.{orig, tt}.<l>.auroc
 
 Definitions (as in the paper):
@@ -16,9 +18,10 @@ Definitions (as in the paper):
                per-model values (the value from the mean gaps is printed too)
   closed (mean gaps, overshoot as 0) = 1 - sum over models of max(gap after, 0) / sum of gap before: the gap of
                the model averages, with a model that ends above English counted as zero gap (the measure the
-               ACL abstract uses: RoSh 75%, ORBIT 50%, pivot 52% on six languages)
-  gain       = mean non-English AUROC after - before, per model; ORBIT and the pivot are measured against
-               their own run's untouched baseline, RoSh against the paper's
+               ACL abstract uses: RoSh 75%, ORBIT 55%, pivot 52% on six languages; 67%, 46%, 65% with Arabic)
+  gain       = mean non-English AUROC after - before, per model, each method against its own run's untouched
+               model; "same starting point" prints how far the three runs' untouched AUROCs differ (the paper's
+               runs: within 0.001 for every model and language, English included)
   cells      = model x language pairs; a cell is "lowered" if AUROC after < before; "tie" within 0.003;
                "lowered > 0.01" counts cells that lose more than one AUROC point
 
@@ -80,11 +83,17 @@ def rosh(res, langs):
     return rows, cells
 
 
+ORBIT_VARIANT = {}
+
+
 def orbit(res, langs):
     rows, cells = [], {}
     for t, _ in MODELS:
         d = load(f"{res}/orbit_{t}.json")
-        base, aft = d["baseline"]["per_lang"], d["heldout"]["orbit"]["per_lang"]
+        # six languages: the choice made on those six (orbit_noar); with Arabic: the choice made over all seven
+        var = "orbit_noar" if "ar" not in langs and "orbit_noar" in d["heldout"] else "orbit"
+        ORBIT_VARIANT[t] = var
+        base, aft = d["baseline"]["per_lang"], d["heldout"][var]["per_lang"]
         rows.append((t, d["baseline"]["en"], mean(base[l] for l in langs), mean(aft[l]["auroc"] for l in langs)))
         cells.update({(t, l): (base[l], aft[l]["auroc"]) for l in langs})
     return rows, cells
@@ -98,6 +107,21 @@ def pivot(res, langs):
         rows.append((t, o["en"]["auroc"], mean(o[l]["auroc"] for l in langs), mean(tt[l]["auroc"] for l in langs)))
         cells.update({(t, l): (o[l]["auroc"], tt[l]["auroc"]) for l in langs})
     return rows, cells
+
+
+def same_start(res, langs):
+    """Largest difference between the untouched AUROCs of the RoSh, ORBIT and pivot runs, per model (English included)."""
+    out = {}
+    for t, _ in MODELS:
+        runs = []
+        d = load(f"{res}/lookup_{t}.json"); pl = d["configs"]["depth3"]["per_lang"]
+        runs.append({"en": d["baseline_en"], **{l: pl[l]["auroc_before"] for l in langs}})
+        for f, get in ((f"{res}/orbit_{t}.json", lambda d: {"en": d["baseline"]["en"], **{l: d["baseline"]["per_lang"][l] for l in langs}}),
+                       (f"{res}/rb_scores_nllb600_{t}.json", lambda d: {k: d["results"]["orig"][k]["auroc"] for k in ["en"] + langs})):
+            if os.path.exists(f):
+                runs.append(get(load(f)))
+        out[dict(MODELS)[t]] = max(abs(x[k] - y[k]) for x in runs for y in runs for k in x) if len(runs) > 1 else float("nan")
+    return out
 
 
 def head_to_head(a, b):
@@ -149,6 +173,8 @@ def main():
             continue
         out[name] = summarise(rows, cells)
         out[name]["vs_rosh_cells"] = head_to_head(r_cells, cells)
+    out["orbit_variant"] = dict(ORBIT_VARIANT)
+    out["same_start"] = same_start(a.results, langs)
     for name, fn in (("probe", probe), ("controls_depth2", arms)):
         try:
             out[name] = fn(a.results, langs)
@@ -167,6 +193,10 @@ def main():
               f"{s['gap_before']:+.3f} -> {s['gap_after']:+.3f} {s['closed_mean_of_models']:6.0%} "
               f"{s['closed_mean_gaps_overshoot0']:7.0%} {c['lowered']:>3d}/{c['n']} ({c['worst']:+.4f}) {c['lowered_over_001']:>6d}")
     print("closed = per-model share capped at 100%, averaged (paper); closed* = from the mean gaps, overshoot past English as 0 (ACL abstract)")
+    print("ORBIT variant per model: " + ", ".join(f"{dict(MODELS)[t]} {v}" for t, v in out["orbit_variant"].items()))
+    ss = out["same_start"]
+    print(f"same starting point: untouched AUROCs of the RoSh, ORBIT and pivot runs differ by at most {max(ss.values()):.4f} "
+          f"(largest: {max(ss, key=ss.get)})")
     print("RoSh per model:")
     for m, v in out["rosh"]["per_model"].items():
         print(f"  {m:13s} EN {v['en']:.3f}  {v['before']:.3f} -> {v['after']:.3f}  gap {v['gap_before']:+.3f} -> {v['gap_after']:+.3f}  closed {v['closed']:.0%}")

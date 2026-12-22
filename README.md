@@ -241,6 +241,7 @@ non-English languages (Portuguese, Polish, German, Chinese, Russian, Turkish; Ar
 GPU=0 bash scripts/run_acl_baselines.sh orbit     # ORBIT: one layer + one lambda per model, tuned on the fit half
 GPU=0 bash scripts/run_acl_baselines.sh pivot     # translate each claim with NLLB-200-distilled-600M, judge the English
 bash scripts/run_acl_baselines.sh tables          # six-language table for RoSh, ORBIT and the pivot (CPU)
+bash scripts/run_acl_baselines.sh boot            # paired bootstrap intervals for the same numbers (CPU)
 ```
 
 | what | script | writes |
@@ -248,7 +249,8 @@ bash scripts/run_acl_baselines.sh tables          # six-language table for RoSh,
 | ORBIT on the paper's split | `run_orbit.py --step <s> --save_scores` | `results/orbit_<m>.json`, `orbit_scores_<m>.npz` |
 | pivot translation, NLLB-200-distilled-600M | `nllb600_translate.py` | `data/bm8_backtr600.json`, `results/nllb600_backtr_quality.json` (chrF per language) |
 | untouched model on the original claims and on the translations | `rb_score_bt.py --modes orig,tt --bt data/bm8_backtr600.json` | `results/rb_scores_nllb600_<m>.json` |
-| six-language numbers: gap, gap closed, gain, cells lowered, head-to-head cells, probe, controls | `tables/six_languages.py` | stdout, `results/six_languages.json` |
+| six-language numbers: gap, gap closed, gain, cells lowered, head-to-head cells, probe, controls, same starting point | `tables/six_languages.py` | stdout, `results/six_languages.json` |
+| 95% paired bootstrap intervals (claims, and subjects) | `tables/boot_six.py --B 10000` | stdout, `results/boot_six.json` |
 
 **ORBIT.** Reimplemented from the paper (no code had been released when we ran it), for our
 text-only, evidence-free task. Per claim in the fitting set, the mean hidden state over the claim
@@ -261,7 +263,12 @@ fitting claims and scored once on the held-out 750. The search is generous to OR
 candidate layers plus ORBIT's own relative depths, and lambda from ORBIT's grid (0.05 to 0.5)
 plus a log scale to 50, with an edge rule that keeps trying 100, 200, 500 while the best lambda is
 the largest tried. With ORBIT's own grid alone (`orbit_grid` in the output) it barely moves our
-models. `orbit_perlang` (layer and lambda per language) is reported in the same file.
+models. `orbit_perlang` (layer and lambda per language) is reported in the same file. The paper's
+six-language numbers use `orbit_noar`: the same search, with the one layer and lambda per model
+chosen by the mean fold-B AUROC over the six languages (the best layers for that mean also get
+the full lambda grid); `orbit`, chosen over all seven languages with Arabic, gives the
+seven-language numbers. `--resume` reuses the search stored in an earlier `results/orbit_<tag>.json`
+and refuses to run if the untouched fold-B scores differ by 0.002 or more (a different software stack).
 
 **Pivot translation.** ORBIT's setting: NLLB-200-distilled-600M, beam search with 4 beams,
 repetition penalty 1.15, no repeated trigram; the model then judges the English translation with
@@ -273,13 +280,25 @@ and 6 write. Gap = English AUROC minus the mean AUROC of the other languages, pe
 half; gap closed = per-model share, capped at 100%, averaged over models (the value from the mean
 gaps is printed as well); gain = mean non-English AUROC after minus before, each method against its
 own run's untouched baseline; a cell (model x language) is lowered if its AUROC falls, a tie within
-0.003. `--langs pt,pl,de,ar,zh,ru,tr` reproduces the seven-language numbers
-(gap 0.050 to 0.015, 68% closed; Table 1 with Arabic), which checks the script.
+0.003. The script also prints how far the three runs' untouched AUROCs differ: at most 0.0008 for
+the paper's runs, English included. For that, the RoSh runs of Llama-3B and Gemma-27B were repeated
+with the versions in `requirements.txt`, the versions of the baseline runs; earlier RoSh runs of
+those two models on an older stack differed by up to 0.019 in one language. With
+`--langs pt,pl,de,ar,zh,ru,tr` it gives the seven-language numbers (RoSh gap 0.050 to 0.015).
 
 **Gap closed in the ACL abstract.** `six_languages.py` also prints `closed*` = 1 - (sum over models of
 max(gap after, 0)) / (sum of gap before): the gap of the model averages, with a model that ends
-above English counted as zero gap (RoSh 75%, ORBIT 50%, pivot 52% on six languages; 68%, 46%, 65%
-with Arabic), and the number of cells that lose more than one AUROC point (0, 3, 9).
+above English counted as zero gap (RoSh 75%, ORBIT 55%, pivot 52% on six languages; 67%, 46%, 65%
+with Arabic), and the number of cells that lose more than one AUROC point (0, 2, 9).
+
+**Intervals.** `boot_six.py` resamples the 750 held-out claims with replacement (a claim keeps
+all its languages and every method's scores, so the comparison is paired), and separately the
+431 subjects, 10,000 times each, and reports 2.5 / 97.5 percentiles. It reads per-claim scores:
+RoSh from `scores_rs0_<m>.npz` (section 6), ORBIT from `orbit_scores_<m>.npz`, the pivot from
+`rb_scores_nllb600_<m>.npz`. For the paper (claims): RoSh minus ORBIT +21 points of the gap
+[12, 31], RoSh minus the pivot +24 [7, 42]; cells lowered by more than 0.01 RoSh 0 [0, 1], ORBIT
+2 [2, 7], pivot 9 [6, 15]. RoSh's own point estimate there is 76%, not 75%, because
+`scores_rs0` is a separate rescoring.
 
 ### External benchmarks with the same two baselines
 

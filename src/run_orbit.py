@@ -23,7 +23,10 @@ search is two-stage: (a) every layer at the --coarse lambdas (0.1, 1, 10), (b) a
 layers of (a); then the edge rule below.
 
 Reported variants (all from the same search):
-  orbit          one layer + one lambda per model (ORBIT's protocol)
+  orbit_noar     one layer + one lambda per model chosen by the mean fold-B AUROC WITHOUT Arabic (the paper's
+                 six-language main results; the best layers without Arabic also get the full lambda grid)
+  orbit          one layer + one lambda per model chosen by the mean over all non-English languages, Arabic
+                 included (ORBIT's protocol; the paper's seven-language numbers)
   orbit_grid     the same, but lambda restricted to ORBIT's own grid (<= 0.5)
   orbit_perlang  layer + lambda chosen per language (RoSh-style freedom; cannot be worse than orbit on fold B)
 English is never shifted, so the gap after = EN AUROC - mean non-EN AUROC after.
@@ -87,6 +90,7 @@ INSTR = {
 data = json.load(open(args.data, encoding='utf-8'))
 LANGS = [k for k in INSTR if k in data[0]]
 NONEN = [l for l in LANGS if l != 'en']
+NOAR = [l for l in NONEN if l != 'ar']          # the paper's six languages
 y = np.array([d['label'] for d in data])
 N = len(data)
 TRC = not args.no_remote_code
@@ -418,7 +422,13 @@ _old_fn = f'results/orbit_{args.tag}.json'
 if args.resume and os.path.exists(_old_fn):
     old = json.load(open(_old_fn))
     same = (old.get('layers') == LAYERS and old.get('coarse') == COARSE and old.get('n_B') == len(B_IDX)
-            and old.get('split_seed') == args.split_seed and old.get('k_ref') == args.k_ref)
+            and old.get('split_seed') == args.split_seed and old.get('k_ref') == args.k_ref
+            and old.get('model') == args.model and old.get('langs') == LANGS)
+    if same:                                          # the unmodified fold-B scores must match, or the stack changed
+        dmax = max(abs(old['baseline']['foldB_per_lang'][l] - res['baseline']['foldB_per_lang'][l]) for l in NONEN)
+        log(f'resume check: largest fold-B baseline difference to the earlier run {dmax:.5f}')
+        if dmax >= 2e-3:
+            raise SystemExit(f'resume refused: fold-B baseline differs by {dmax:.4f} from {_old_fn} (different stack?)')
     if same:
         os.makedirs('results/orbit_v1', exist_ok=True)
         import shutil
@@ -432,7 +442,7 @@ if args.resume and os.path.exists(_old_fn):
                                    old_heldout={k: v.get('nonen') for k, v in old.get('heldout', {}).items()})
         log(f'resume: {len(SC)} search configs reused from {_old_fn} (copied to results/orbit_v1/)')
     else:
-        log('resume: earlier file has different layers/folds, ignored')
+        raise SystemExit('resume refused: earlier file has different model/languages/layers/folds')
 
 # ---------------- vectors from fold A (search) and from the whole fit half (final) ----------------
 capA = {lg: capture_means(lg, A_IDX, LAYERS) for lg in LANGS}
@@ -465,17 +475,22 @@ for li in LAYERS:                                     # stage (a): every layer a
     log(f'stage a, layer {li}: ' + ' '.join(f'lam {lam}: {np.mean(list(SC[(li, lam)].values())):.3f}' for lam in COARSE))
     save()
 best_layer = sorted(LAYERS, key=lambda li: -max(np.mean(list(SC[(li, lam)].values())) for lam in COARSE))
-TOP = RESUMED_TOP if RESUMED_TOP else best_layer[:args.top_layers]
+TOP = list(RESUMED_TOP) if RESUMED_TOP else best_layer[:args.top_layers]
+if NOAR != NONEN and NOAR:                            # also the best layers for the selection without Arabic
+    for li in sorted(LAYERS, key=lambda li: -max(np.mean([SC[(li, lam)][l] for l in NOAR]) for lam in COARSE))[:args.top_layers]:
+        if li not in TOP:
+            TOP.append(li)
+EXT_DONE = sorted({k[1] for k in SC} - set(LAMS))     # lambdas an earlier run tried beyond the grid (e.g. the edge rule)
 for li in TOP:                                        # stage (b): every lambda at the best layers
-    for lam in LAMS:
+    for lam in LAMS + EXT_DONE:                       # a layer added here gets the same lambdas as the others
         run_cfg(li, lam)
     log(f'stage b, layer {li}: ' + ' '.join(f'{lam}: {np.mean(list(SC[(li, lam)].values())):.3f}' for lam in LAMS))
     save()
 res['top_layers_stage_a'] = TOP
 
 
-def pick(cands, lg=None):
-    f = (lambda k: SC[k][lg]) if lg else (lambda k: np.mean(list(SC[k].values())))
+def pick(cands, lg=None, langs=None):
+    f = (lambda k: SC[k][lg]) if lg else ((lambda k: np.mean([SC[k][l] for l in langs])) if langs else (lambda k: np.mean(list(SC[k].values()))))
     k = max(cands, key=f)
     return dict(layer=int(k[0]), lam=float(k[1]), foldB=float(f(k)))
 
@@ -484,9 +499,12 @@ EXT = sorted(float(x) for x in args.ext_lams.split(',')) if args.ext_lams else [
 res['lams_extended'] = []
 while True:                                           # edge rule: no chosen lambda may sit at the largest one tried
     mx = max(k[1] for k in SC)
-    edge = [c for c in [pick(list(SC))] + [pick(list(SC), lg) for lg in NONEN] if c['lam'] >= mx - 1e-9]
+    edge = [c for c in [pick(list(SC))] + [pick(list(SC), lg) for lg in NONEN] + [pick(list(SC), langs=NOAR)]
+            if c['lam'] >= mx - 1e-9]
     nxt = [x for x in EXT if x > mx + 1e-9]
     if not edge or not nxt:
+        if edge:
+            log(f'WARNING: a choice sits at the largest lambda tried ({mx}) and no larger one is left')
         break
     lays = sorted(set(TOP) | {c['layer'] for c in edge})
     for li in lays:
@@ -498,14 +516,15 @@ while True:                                           # edge rule: no chosen lam
 
 ALL = list(SC)
 choice = dict(orbit=pick(ALL), orbit_grid=pick([k for k in ALL if k[1] <= ORBIT_GRID_MAX + 1e-9]),
-              orbit_perlang={lg: pick(ALL, lg) for lg in NONEN})
+              orbit_perlang={lg: pick(ALL, lg) for lg in NONEN}, orbit_noar=pick(ALL, langs=NOAR))
 res['choice'] = choice
 log(f'choice: {json.dumps(choice)}')
 
 # ---------------- refit on the whole fit half, score the held-out half once ----------------
 need = {}                                             # lg -> layers whose full-fit vector is needed
 for lg in NONEN:
-    need[lg] = sorted({choice['orbit']['layer'], choice['orbit_grid']['layer'], choice['orbit_perlang'][lg]['layer']})
+    need[lg] = sorted({choice['orbit']['layer'], choice['orbit_grid']['layer'], choice['orbit_perlang'][lg]['layer'],
+                       choice['orbit_noar']['layer']})
 cap_en = capture_means('en', tr, sorted({li for v in need.values() for li in v}))
 VF, flipsF = {}, {}
 for lg in NONEN:
@@ -515,7 +534,7 @@ for lg in NONEN:
 res['sign_flips_full'] = flipsF
 OUT = dict(te=te, y=y, **{f'base_te_{l}': base_te[l] for l in LANGS})
 res['heldout'] = {}
-for name in ('orbit', 'orbit_grid', 'orbit_perlang'):
+for name in ('orbit', 'orbit_noar', 'orbit_grid', 'orbit_perlang'):
     per = {}
     for lg in NONEN:
         ch = choice[name][lg] if name == 'orbit_perlang' else choice[name]
@@ -526,6 +545,9 @@ for name in ('orbit', 'orbit_grid', 'orbit_perlang'):
         per[lg] = dict(layer=ch['layer'], lam=ch['lam'], auroc_before=auroc(base_te[lg], y[te]), auroc=auroc(m, y[te]))
     ne = float(np.mean([per[l]['auroc'] for l in NONEN]))
     gap_b, gap_a = b_en - b_ne, b_en - ne
+    ne6 = float(np.mean([per[l]['auroc'] for l in NOAR])); b6 = float(np.mean([per[l]['auroc_before'] for l in NOAR]))
+    res.setdefault('heldout_six', {})[name] = dict(nonen=ne6, nonen_before=b6, gain=ne6 - b6, gap_before=b_en - b6,
+                                                       gap_after=b_en - ne6)
     res['heldout'][name] = dict(per_lang=per, nonen=ne, gain=ne - b_ne, gap_before=gap_b, gap_after=gap_a,
                                 closed=(gap_b - gap_a) / gap_b if gap_b > 0 else float('nan'))
     log(f'HELD-OUT {name}: non-EN {b_ne:.3f} -> {ne:.3f} ({ne - b_ne:+.3f}) | gap {gap_b:+.3f} -> {gap_a:+.3f} '

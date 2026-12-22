@@ -3,6 +3,7 @@
 #   GPU=0 bash scripts/run_acl_baselines.sh orbit    # ORBIT on the paper's split, one layer + one lambda per model
 #   GPU=0 bash scripts/run_acl_baselines.sh pivot    # NLLB-200-distilled-600M translation, then the English prompt
 #   bash scripts/run_acl_baselines.sh tables         # six-language numbers (CPU, seconds)
+#   bash scripts/run_acl_baselines.sh boot           # paired bootstrap intervals (CPU, about a minute)
 # Same models, flags and held-out half as the main run (scripts/common.sh). Models: ONLY="llama3b mistral7b" ...
 source "$(dirname "$0")/common.sh"
 what=${1:-}
@@ -29,5 +30,8 @@ case "$what" in
     $PY src/tables/six_languages.py --results results --out results/six_languages.json
     echo; echo "same script with Arabic, the seven languages of Table 1 (checks it):"
     $PY src/tables/six_languages.py --results results --langs pt,pl,de,ar,zh,ru,tr | head -5 ;;
-  *) echo "usage: GPU=<id> bash scripts/run_acl_baselines.sh orbit|pivot|tables"; exit 1 ;;
+  boot)
+    # needs results/scores_rs0_<m>.npz (section 6), orbit_scores_<m>.npz (orbit) and rb_scores_nllb600_<m>.npz (pivot)
+    OMP_NUM_THREADS=${OMP_NUM_THREADS:-8} $PY src/tables/boot_six.py --B 10000 --out results/boot_six.json ;;
+  *) echo "usage: GPU=<id> bash scripts/run_acl_baselines.sh orbit|pivot|tables|boot"; exit 1 ;;
 esac
