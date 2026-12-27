@@ -21,7 +21,8 @@ selection uses a held-out fold inside the training half.
 Stages repeat `--depth` times; each stage fits on activations that already carry the
 previously chosen layers, so a later layer corrects the residue instead of redoing the
 same work. Layers within +/-1 of an already-chosen layer are excluded, since adjacent
-layers are near-duplicates.
+layers are near-duplicates; with the paper's stride of 2 or 3 the only candidate this removes is the chosen
+layer itself (a chosen layer is not offered again).
 
 Writes results/lookup_<tag>.json   (recipe + all measurements)
        results/lookup_<tag>.npz    (the actual matrices, only with --save_weights)

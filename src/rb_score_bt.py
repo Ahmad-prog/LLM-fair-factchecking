@@ -49,7 +49,7 @@ LANGS = [k for k in INSTR if k in data[0]]
 NONEN = [l for l in LANGS if l != 'en']
 y = np.array([d['label'] for d in data]); N = len(data)
 te = np.random.RandomState(0).permutation(N)[N // 2:]
-if 'fc' in MODES:   # the fact-checked set (section 6) is needed only for the fc modes
+if 'fc' in MODES:   # the fact-checked set (earlier version, not in this paper) is needed only for the fc modes
     fc = json.load(open('data/fc_clean_multi.json', encoding='utf-8'))
     FCL = [l for l in LANGS if l in fc[0]]
     yf = np.array([d['label'] for d in fc]); NF = len(fc)

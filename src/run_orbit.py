@@ -11,8 +11,9 @@ per-language offset vector to the hidden states of the claim (and evidence) toke
      s_i = sign(<v_i, reference>);  v = mean_i s_i v_i.  No labels.
   3. inference: h[t] <- h[t] + lambda * v for every claim token t, at layer l only (their Eq. 9; with no evidence
      span, their Eq. 11 gives the claim the full strength lambda). Instruction and answer tokens are not touched.
-  4. ORBIT picks ONE layer and ONE lambda per model on a labelled validation split (layer from {1,2,4,8,16,32} of
-     36, lambda from {0.05,...,0.5}). Here: chosen on the fit half only, exactly as RoSh chooses its layers:
+  4. The ORBIT paper chooses one layer and one lambda on a labelled validation split (layer from {1,2,4,8,16,32} of
+     36, lambda from {0.05,...,0.5}) and uses one layer and a strength of 0.05 for all its models. Here: one layer
+     and one lambda PER MODEL, chosen on the fit half only, exactly as RoSh chooses its layers:
      vectors from fold A (375 claims), scored by mean non-English AUROC on fold B (375); the winner is refitted on
      the whole fit half (750) and scored ONCE on the held-out half (750), the same split as the paper (seed 0).
 

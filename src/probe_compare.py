@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Linear probe per language on the paper's claims and split, to compare with Tables 1-2.
+"""Linear probe per language on the paper's claims and split (Section 3 of the paper, and its appendix probe table).
 
 For every language this scores, on the paper's held-out half:
   probe     a linear probe on the raw residual stream at every candidate layer: L2-regularised
             logistic regression fitted on the fit half (strength chosen by k-fold CV on the fit
             half only) and scored once on the held-out half
-  baseline  the model's own read-out AUROC, recomputed only as a sanity check against Table 2
+  baseline  the model's own answer AUROC, unmodified (the answer gap of Section 3)
 
-RoSh is NOT refitted here: the comparison uses the paper's own baseline and RoSh numbers
-(Table 2 per language, Table 1 English). probe - baseline is the gap the read-out leaves, and
-(RoSh - baseline) / (probe - baseline) is how much of it RoSh recovers.
+RoSh is NOT refitted here. The paper compares gaps, not levels: the probe gap (English probe AUROC minus the mean
+over the six other languages) against the answer gap (src/paper/paper_numbers.py, src/paper/probe_share.py).
 
 Writes results/probe_compare_<tag>.json (rewritten after each language).
 """
