@@ -1,0 +1,761 @@
+{
+ "n_claims": 750,
+ "n_subjects": 431,
+ "B": 10000,
+ "langs": [
+  "pt",
+  "pl",
+  "de",
+  "zh",
+  "ru",
+  "tr"
+ ],
+ "noar_models": [
+  "llama3b",
+  "mistral24b",
+  "gemma27b",
+  "deepseek67b"
+ ],
+ "rosh_files": {
+  "llama3b": "scores_rs0dec23_llama3b.npz"
+ },
+ "table": {
+  "rosh/llama3b/en": 0.8571266027122549,
+  "rosh/llama3b/before/pt": 0.8047980031432005,
+  "rosh/llama3b/after/pt": 0.838036281920908,
+  "rosh/llama3b/before/pl": 0.7965453239558814,
+  "rosh/llama3b/after/pl": 0.832375676463686,
+  "rosh/llama3b/before/de": 0.8494641625361788,
+  "rosh/llama3b/after/de": 0.8585737549868085,
+  "rosh/llama3b/before/zh": 0.7751580489400587,
+  "rosh/llama3b/after/zh": 0.8013241265529331,
+  "rosh/llama3b/before/ru": 0.7924563187575113,
+  "rosh/llama3b/after/ru": 0.8377589406987577,
+  "rosh/llama3b/before/tr": 0.680328684904815,
+  "rosh/llama3b/after/tr": 0.792481208354371,
+  "rosh/mistral7b/en": 0.834053946423365,
+  "rosh/mistral7b/before/pt": 0.6457143669864387,
+  "rosh/mistral7b/after/pt": 0.8958157032022244,
+  "rosh/mistral7b/before/pl": 0.8019392551610357,
+  "rosh/mistral7b/after/pl": 0.8709332176559689,
+  "rosh/mistral7b/before/de": 0.8073225193961072,
+  "rosh/mistral7b/after/de": 0.8487210302870837,
+  "rosh/mistral7b/before/zh": 0.6588134062479999,
+  "rosh/mistral7b/after/zh": 0.7026084297508907,
+  "rosh/mistral7b/before/ru": 0.7913576208389927,
+  "rosh/mistral7b/after/ru": 0.8729066071212692,
+  "rosh/mistral7b/before/tr": 0.6389017287602847,
+  "rosh/mistral7b/after/tr": 0.7901024740259278,
+  "rosh/gemma9b/en": 0.8776462974946843,
+  "rosh/gemma9b/before/pt": 0.8585950889269739,
+  "rosh/gemma9b/after/pt": 0.8713172285789462,
+  "rosh/gemma9b/before/pl": 0.8622574153220358,
+  "rosh/gemma9b/after/pl": 0.8849460606879485,
+  "rosh/gemma9b/before/de": 0.8617276224745948,
+  "rosh/gemma9b/after/de": 0.8747733268857425,
+  "rosh/gemma9b/before/zh": 0.7629870360756928,
+  "rosh/gemma9b/after/zh": 0.8408345837392708,
+  "rosh/gemma9b/before/ru": 0.8571514923091146,
+  "rosh/gemma9b/after/ru": 0.8663819770873482,
+  "rosh/gemma9b/before/tr": 0.8201015495551873,
+  "rosh/gemma9b/after/tr": 0.8634627829413815,
+  "rosh/mistral24b/en": 0.8879825915048251,
+  "rosh/mistral24b/before/pt": 0.8738488561452414,
+  "rosh/mistral24b/after/pt": 0.8744355394997902,
+  "rosh/mistral24b/before/pl": 0.874599099707725,
+  "rosh/mistral24b/after/pl": 0.8886723889035066,
+  "rosh/mistral24b/before/de": 0.8928396185491498,
+  "rosh/mistral24b/after/de": 0.8961854914984249,
+  "rosh/mistral24b/before/zh": 0.8234972016981816,
+  "rosh/mistral24b/after/zh": 0.8325676819251747,
+  "rosh/mistral24b/before/ru": 0.8884092703081332,
+  "rosh/mistral24b/after/ru": 0.902592784861436,
+  "rosh/mistral24b/before/tr": 0.8457236116938437,
+  "rosh/mistral24b/after/tr": 0.8597293434124348,
+  "rosh/gemma27b/en": 0.8619338505628604,
+  "rosh/gemma27b/before/pt": 0.8538447315834762,
+  "rosh/gemma27b/after/pt": 0.8739804154429281,
+  "rosh/gemma27b/before/pl": 0.8457307230072322,
+  "rosh/gemma27b/after/pl": 0.8633916698074967,
+  "rosh/gemma27b/before/de": 0.8360948933658557,
+  "rosh/gemma27b/after/de": 0.8546980891900925,
+  "rosh/gemma27b/before/zh": 0.7923283151165189,
+  "rosh/gemma27b/after/zh": 0.805000675574772,
+  "rosh/gemma27b/before/ru": 0.8299898308218545,
+  "rosh/gemma27b/after/ru": 0.8581648544669715,
+  "rosh/gemma27b/before/tr": 0.8369375840023894,
+  "rosh/gemma27b/after/tr": 0.8406816905014187,
+  "rosh/qwen32b/en": 0.8850207294785274,
+  "rosh/qwen32b/before/pt": 0.8790792271424609,
+  "rosh/qwen32b/after/pt": 0.8823468756444628,
+  "rosh/qwen32b/before/pl": 0.8884270485916044,
+  "rosh/qwen32b/after/pl": 0.8983153298582716,
+  "rosh/qwen32b/before/de": 0.8913533540509597,
+  "rosh/qwen32b/after/de": 0.9001216034589429,
+  "rosh/qwen32b/before/zh": 0.8617880686383969,
+  "rosh/qwen32b/after/zh": 0.8697776292303425,
+  "rosh/qwen32b/before/ru": 0.892053818419724,
+  "rosh/qwen32b/after/ru": 0.907936936872871,
+  "rosh/qwen32b/before/tr": 0.8661153028352806,
+  "rosh/qwen32b/after/tr": 0.86786113027215,
+  "rosh/llama70b/en": 0.8792747882606439,
+  "rosh/llama70b/before/pt": 0.8824819905988437,
+  "rosh/llama70b/after/pt": 0.8922849361048492,
+  "rosh/llama70b/before/pl": 0.884409156527119,
+  "rosh/llama70b/after/pl": 0.9078160445452671,
+  "rosh/llama70b/before/de": 0.8853727394912566,
+  "rosh/llama70b/after/de": 0.8946174468962673,
+  "rosh/llama70b/before/zh": 0.8202188862260971,
+  "rosh/llama70b/after/zh": 0.8551638802170373,
+  "rosh/llama70b/before/ru": 0.8721136956784549,
+  "rosh/llama70b/after/ru": 0.906589342985756,
+  "rosh/llama70b/before/tr": 0.8607320386002091,
+  "rosh/llama70b/after/tr": 0.8682842534187639,
+  "rosh/deepseek67b/en": 0.8773902902126994,
+  "rosh/deepseek67b/before/pt": 0.8652619452286643,
+  "rosh/deepseek67b/after/pt": 0.8684584805967814,
+  "rosh/deepseek67b/before/pl": 0.8796623548403154,
+  "rosh/deepseek67b/after/pl": 0.8964770553473521,
+  "rosh/deepseek67b/before/de": 0.8716799055617582,
+  "rosh/deepseek67b/after/de": 0.8922493795379068,
+  "rosh/deepseek67b/before/zh": 0.8555478911400146,
+  "rosh/deepseek67b/after/zh": 0.8685758172676912,
+  "rosh/deepseek67b/before/ru": 0.8758684691475669,
+  "rosh/deepseek67b/after/ru": 0.8878972557441633,
+  "rosh/deepseek67b/before/tr": 0.8197459838857638,
+  "rosh/deepseek67b/after/tr": 0.8183130542379872,
+  "orbit/llama3b/en": 0.8575888380825054,
+  "orbit/llama3b/before/pt": 0.8052709054835337,
+  "orbit/llama3b/after/pt": 0.8213140284879215,
+  "orbit/llama3b/before/pl": 0.7975764643972095,
+  "orbit/llama3b/after/pl": 0.8183663890884008,
+  "orbit/llama3b/before/de": 0.8494712738495672,
+  "orbit/llama3b/after/de": 0.8487352529138606,
+  "orbit/llama3b/before/zh": 0.7759616273529558,
+  "orbit/llama3b/after/zh": 0.785487231636811,
+  "orbit/llama3b/before/ru": 0.7921398653117244,
+  "orbit/llama3b/after/ru": 0.8294387040342481,
+  "orbit/llama3b/before/tr": 0.6879555685139488,
+  "orbit/llama3b/after/tr": 0.7538845549384516,
+  "orbit/mistral7b/en": 0.834053946423365,
+  "orbit/mistral7b/before/pt": 0.6457143669864387,
+  "orbit/mistral7b/after/pt": 0.8516793366566872,
+  "orbit/mistral7b/before/pl": 0.8019392551610357,
+  "orbit/mistral7b/after/pl": 0.7474097040982499,
+  "orbit/mistral7b/before/de": 0.8073225193961072,
+  "orbit/mistral7b/after/de": 0.8270813036459703,
+  "orbit/mistral7b/before/zh": 0.6588134062479999,
+  "orbit/mistral7b/after/zh": 0.688336023780232,
+  "orbit/mistral7b/before/ru": 0.7913576208389927,
+  "orbit/mistral7b/after/ru": 0.8464276317193022,
+  "orbit/mistral7b/before/tr": 0.6389017287602847,
+  "orbit/mistral7b/after/tr": 0.7630368152694121,
+  "orbit/gemma9b/en": 0.8776462974946843,
+  "orbit/gemma9b/before/pt": 0.8585950889269739,
+  "orbit/gemma9b/after/pt": 0.8733759538049082,
+  "orbit/gemma9b/before/pl": 0.8622574153220358,
+  "orbit/gemma9b/after/pl": 0.8526642535609902,
+  "orbit/gemma9b/before/de": 0.8617276224745948,
+  "orbit/gemma9b/after/de": 0.8934938593808891,
+  "orbit/gemma9b/before/zh": 0.7629870360756928,
+  "orbit/gemma9b/after/zh": 0.8318672175564105,
+  "orbit/gemma9b/before/ru": 0.8571514923091146,
+  "orbit/gemma9b/after/ru": 0.8951259058035429,
+  "orbit/gemma9b/before/tr": 0.8201015495551873,
+  "orbit/gemma9b/after/tr": 0.8282013355046544,
+  "orbit/mistral24b/en": 0.8880750385788752,
+  "orbit/mistral24b/before/pt": 0.874385760306071,
+  "orbit/mistral24b/after/pt": 0.8831326757738887,
+  "orbit/mistral24b/before/pl": 0.8747519929455772,
+  "orbit/mistral24b/after/pl": 0.90262123011499,
+  "orbit/mistral24b/before/de": 0.8929320656231999,
+  "orbit/mistral24b/after/de": 0.9080756074839462,
+  "orbit/mistral24b/before/zh": 0.8236714288761992,
+  "orbit/mistral24b/after/zh": 0.8466445267776506,
+  "orbit/mistral24b/before/ru": 0.8890101762894589,
+  "orbit/mistral24b/after/ru": 0.9160047219120899,
+  "orbit/mistral24b/before/tr": 0.8456382759331821,
+  "orbit/mistral24b/after/tr": 0.8640743558927898,
+  "orbit/gemma27b/en": 0.8619338505628604,
+  "orbit/gemma27b/before/pt": 0.8538447315834762,
+  "orbit/gemma27b/after/pt": 0.8268395189907624,
+  "orbit/gemma27b/before/pl": 0.8457307230072322,
+  "orbit/gemma27b/after/pl": 0.8613222776114521,
+  "orbit/gemma27b/before/de": 0.8360948933658557,
+  "orbit/gemma27b/after/de": 0.8555194458864608,
+  "orbit/gemma27b/before/zh": 0.7923283151165189,
+  "orbit/gemma27b/after/zh": 0.8150382944225969,
+  "orbit/gemma27b/before/ru": 0.8299898308218545,
+  "orbit/gemma27b/after/ru": 0.8543531904907518,
+  "orbit/gemma27b/before/tr": 0.8369375840023894,
+  "orbit/gemma27b/after/tr": 0.8407136914116669,
+  "orbit/qwen32b/en": 0.8850207294785274,
+  "orbit/qwen32b/before/pt": 0.8790792271424609,
+  "orbit/qwen32b/after/pt": 0.9033252501404484,
+  "orbit/qwen32b/before/pl": 0.8884270485916044,
+  "orbit/qwen32b/after/pl": 0.9194999324425228,
+  "orbit/qwen32b/before/de": 0.8913533540509597,
+  "orbit/qwen32b/after/de": 0.9176758805583803,
+  "orbit/qwen32b/before/zh": 0.8617880686383969,
+  "orbit/qwen32b/after/zh": 0.8521664616237973,
+  "orbit/qwen32b/before/ru": 0.892053818419724,
+  "orbit/qwen32b/after/ru": 0.9171425320542451,
+  "orbit/qwen32b/before/tr": 0.8661153028352806,
+  "orbit/qwen32b/after/tr": 0.8635196734484892,
+  "orbit/llama70b/en": 0.8792747882606439,
+  "orbit/llama70b/before/pt": 0.8824819905988437,
+  "orbit/llama70b/after/pt": 0.8976184211462015,
+  "orbit/llama70b/before/pl": 0.884409156527119,
+  "orbit/llama70b/after/pl": 0.9018425412989525,
+  "orbit/llama70b/before/de": 0.8853727394912566,
+  "orbit/llama70b/after/de": 0.8917160310337716,
+  "orbit/llama70b/before/zh": 0.8202188862260971,
+  "orbit/llama70b/after/zh": 0.8229922984476002,
+  "orbit/llama70b/before/ru": 0.8721136956784549,
+  "orbit/llama70b/after/ru": 0.8788658877408069,
+  "orbit/llama70b/before/tr": 0.8607320386002091,
+  "orbit/llama70b/after/tr": 0.8692300580994304,
+  "orbit/deepseek67b/en": 0.8773902902126994,
+  "orbit/deepseek67b/before/pt": 0.8652619452286643,
+  "orbit/deepseek67b/after/pt": 0.8893017401383861,
+  "orbit/deepseek67b/before/pl": 0.8796623548403154,
+  "orbit/deepseek67b/after/pl": 0.8852447358502642,
+  "orbit/deepseek67b/before/de": 0.8716799055617582,
+  "orbit/deepseek67b/after/de": 0.8690309413245533,
+  "orbit/deepseek67b/before/zh": 0.8555478911400146,
+  "orbit/deepseek67b/after/zh": 0.8703643125848913,
+  "orbit/deepseek67b/before/ru": 0.8758684691475669,
+  "orbit/deepseek67b/after/ru": 0.890510663414426,
+  "orbit/deepseek67b/before/tr": 0.8197459838857638,
+  "orbit/deepseek67b/after/tr": 0.8260110509810057,
+  "nllb/llama3b/en": 0.8573434977706033,
+  "nllb/llama3b/before/pt": 0.8056975842868419,
+  "nllb/llama3b/after/pt": 0.8498161725489081,
+  "nllb/llama3b/before/pl": 0.798173814721841,
+  "nllb/llama3b/after/pl": 0.8129297900029157,
+  "nllb/llama3b/before/de": 0.849467718192873,
+  "nllb/llama3b/after/de": 0.8240874407094246,
+  "nllb/llama3b/before/zh": 0.7755491711764245,
+  "nllb/llama3b/after/zh": 0.8047624465762582,
+  "nllb/llama3b/before/ru": 0.7926909920993308,
+  "nllb/llama3b/after/ru": 0.8453893799645856,
+  "nllb/llama3b/before/tr": 0.6872266588916307,
+  "nllb/llama3b/after/tr": 0.8267684058568777,
+  "nllb/mistral7b/en": 0.834053946423365,
+  "nllb/mistral7b/before/pt": 0.6457143669864387,
+  "nllb/mistral7b/after/pt": 0.8305551802362379,
+  "nllb/mistral7b/before/pl": 0.8019392551610357,
+  "nllb/mistral7b/after/pl": 0.8200446590480795,
+  "nllb/mistral7b/before/de": 0.8073225193961072,
+  "nllb/mistral7b/after/de": 0.8422070672232455,
+  "nllb/mistral7b/before/zh": 0.6588134062479999,
+  "nllb/mistral7b/after/zh": 0.7853414497123474,
+  "nllb/mistral7b/before/ru": 0.7913576208389927,
+  "nllb/mistral7b/after/ru": 0.8198953214669217,
+  "nllb/mistral7b/before/tr": 0.6389017287602847,
+  "nllb/mistral7b/after/tr": 0.8143484970239153,
+  "nllb/gemma9b/en": 0.8776462974946843,
+  "nllb/gemma9b/before/pt": 0.8585950889269739,
+  "nllb/gemma9b/after/pt": 0.8743644263659055,
+  "nllb/gemma9b/before/pl": 0.8622574153220358,
+  "nllb/gemma9b/after/pl": 0.8603409163638432,
+  "nllb/gemma9b/before/de": 0.8617276224745948,
+  "nllb/gemma9b/after/de": 0.8609951571955825,
+  "nllb/gemma9b/before/zh": 0.7629870360756928,
+  "nllb/gemma9b/after/zh": 0.8254457015666223,
+  "nllb/gemma9b/before/ru": 0.8571514923091146,
+  "nllb/gemma9b/after/ru": 0.8712994502954751,
+  "nllb/gemma9b/before/tr": 0.8201015495551873,
+  "nllb/gemma9b/after/tr": 0.8627374289757576,
+  "nllb/mistral24b/en": 0.8881781526230079,
+  "nllb/mistral24b/before/pt": 0.8745528761707,
+  "nllb/mistral24b/after/pt": 0.8811166184282575,
+  "nllb/mistral24b/before/pl": 0.8753066753898777,
+  "nllb/mistral24b/after/pl": 0.8844447130940614,
+  "nllb/mistral24b/before/de": 0.8930565136074982,
+  "nllb/mistral24b/after/de": 0.8877194729094516,
+  "nllb/mistral24b/before/zh": 0.8236429836226453,
+  "nllb/mistral24b/after/zh": 0.8303453964912779,
+  "nllb/mistral24b/before/ru": 0.8893586306454939,
+  "nllb/mistral24b/after/ru": 0.879957474345937,
+  "nllb/mistral24b/before/tr": 0.8461076226168212,
+  "nllb/mistral24b/after/tr": 0.8668193228607391,
+  "nllb/gemma27b/en": 0.8619338505628604,
+  "nllb/gemma27b/before/pt": 0.8538447315834762,
+  "nllb/gemma27b/after/pt": 0.8584386400324275,
+  "nllb/gemma27b/before/pl": 0.8457307230072322,
+  "nllb/gemma27b/after/pl": 0.8214669217257735,
+  "nllb/gemma27b/before/de": 0.8360948933658557,
+  "nllb/gemma27b/after/de": 0.8269817452585319,
+  "nllb/gemma27b/before/zh": 0.7923283151165189,
+  "nllb/gemma27b/after/zh": 0.8174276957211227,
+  "nllb/gemma27b/before/ru": 0.8299898308218545,
+  "nllb/gemma27b/after/ru": 0.8508828695571785,
+  "nllb/gemma27b/before/tr": 0.8369375840023894,
+  "nllb/gemma27b/after/tr": 0.8413181530496867,
+  "nllb/qwen32b/en": 0.8850207294785274,
+  "nllb/qwen32b/before/pt": 0.8790792271424609,
+  "nllb/qwen32b/after/pt": 0.8745706544541711,
+  "nllb/qwen32b/before/pl": 0.8884270485916044,
+  "nllb/qwen32b/after/pl": 0.8920751523598893,
+  "nllb/qwen32b/before/de": 0.8913533540509597,
+  "nllb/qwen32b/after/de": 0.8979988764124847,
+  "nllb/qwen32b/before/zh": 0.8617880686383969,
+  "nllb/qwen32b/after/zh": 0.8408630289928247,
+  "nllb/qwen32b/before/ru": 0.892053818419724,
+  "nllb/qwen32b/after/ru": 0.8719892476941566,
+  "nllb/qwen32b/before/tr": 0.8661153028352806,
+  "nllb/qwen32b/after/tr": 0.859928460187312,
+  "nllb/llama70b/en": 0.8792747882606439,
+  "nllb/llama70b/before/pt": 0.8824819905988437,
+  "nllb/llama70b/after/pt": 0.8779663065971655,
+  "nllb/llama70b/before/pl": 0.884409156527119,
+  "nllb/llama70b/after/pl": 0.8654966185704838,
+  "nllb/llama70b/before/de": 0.8853727394912566,
+  "nllb/llama70b/after/de": 0.8684407023133103,
+  "nllb/llama70b/before/zh": 0.8202188862260971,
+  "nllb/llama70b/after/zh": 0.8387509689164492,
+  "nllb/llama70b/before/ru": 0.8721136956784549,
+  "nllb/llama70b/after/ru": 0.8756231288356646,
+  "nllb/llama70b/before/tr": 0.8607320386002091,
+  "nllb/llama70b/after/tr": 0.8675233428861977,
+  "nllb/deepseek67b/en": 0.8773902902126994,
+  "nllb/deepseek67b/before/pt": 0.8652619452286643,
+  "nllb/deepseek67b/after/pt": 0.8707269895677032,
+  "nllb/deepseek67b/before/pl": 0.8796623548403154,
+  "nllb/deepseek67b/after/pl": 0.8646788175308098,
+  "nllb/deepseek67b/before/de": 0.8716799055617582,
+  "nllb/deepseek67b/after/de": 0.876021362385419,
+  "nllb/deepseek67b/before/zh": 0.8555478911400146,
+  "nllb/deepseek67b/after/zh": 0.8303560634613607,
+  "nllb/deepseek67b/before/ru": 0.8758684691475669,
+  "nllb/deepseek67b/after/ru": 0.8651374972443661,
+  "nllb/deepseek67b/before/tr": 0.8197459838857638,
+  "nllb/deepseek67b/after/tr": 0.8607675951671514
+ },
+ "note": "each method against its own run's unmodified scores; score files as listed in SOURCES.json",
+ "point": {
+  "rosh/gain/llama3b": 0.04363324112330291,
+  "rosh/gain/mistral7b": 0.10617309410875087,
+  "rosh/gain/gemma9b": 0.029815959209506304,
+  "rosh/gain/mistral24b": 0.009210928666415374,
+  "rosh/gain/gemma27b": 0.016831886181058797,
+  "rosh/gain/qwen32b": 0.007923780943102199,
+  "rosh/gain/llama70b": 0.0199045661743269,
+  "rosh/gain/deepseek67b": 0.010700748821299899,
+  "rosh/closed": 0.756170829852007,
+  "rosh/lowered": 0.0,
+  "rosh/gap_before_mean": 0.038566652562561754,
+  "orbit/gain/llama3b": 0.024808409365125628,
+  "orbit/gain/mistral7b": 0.06332031962983242,
+  "orbit/gain/gemma9b": 0.02531805349129934,
+  "orbit/gain/mistral24b": 0.02002723633027781,
+  "orbit/gain/gemma27b": 0.009810056819393842,
+  "orbit/gain/qwen32b": 0.015752151764909295,
+  "orbit/gain/llama70b": 0.009489455107463796,
+  "orbit/gain/deepseek67b": 0.010449482414907285,
+  "orbit/closed": 0.548241874819172,
+  "orbit/lowered": 2.0,
+  "orbit/gap_before_mean": 0.03840479610679294,
+  "nllb/gain/llama3b": 0.042491282715004686,
+  "nllb/gain/mistral7b": 0.09472387955331452,
+  "nllb/gain/gemma9b": 0.02206047934993105,
+  "nllb/gain/mistral24b": 0.004729616012781546,
+  "nllb/gain/gemma27b": 0.003598324574565659,
+  "nllb/gain/qwen32b": -0.006898566596264866,
+  "nllb/gain/llama70b": -0.0019212398337846714,
+  "nllb/gain/deepseek67b": -1.3037407878835339e-05,
+  "nllb/closed": 0.5175869203618808,
+  "nllb/lowered": 9.0,
+  "nllb/gap_before_mean": 0.03834397956208531,
+  "rosh_minus_orbit/closed": 0.20792895503283504,
+  "rosh_minus_orbit/lowered": -2.0,
+  "rosh_minus_nllb/closed": 0.2385839094901262,
+  "rosh_minus_nllb/lowered": -9.0,
+  "rosh/worst": -0.0014329296477766373,
+  "orbit/worst": -0.054529551062785786,
+  "nllb/worst": -0.0253802774834484
+ },
+ "claims": {
+  "rosh/gain/llama3b": {
+   "point": 0.04363324112330291,
+   "lo": 0.036167250070493595,
+   "hi": 0.05120629577101838
+  },
+  "rosh/gain/mistral7b": {
+   "point": 0.10617309410875087,
+   "lo": 0.09296005979178026,
+   "hi": 0.12014891386540189
+  },
+  "rosh/gain/gemma9b": {
+   "point": 0.029815959209506304,
+   "lo": 0.025137935660975337,
+   "hi": 0.03481178225524567
+  },
+  "rosh/gain/mistral24b": {
+   "point": 0.009210928666415374,
+   "lo": 0.005578258717723686,
+   "hi": 0.0130091363646298
+  },
+  "rosh/gain/gemma27b": {
+   "point": 0.016831886181058797,
+   "lo": 0.01090263220417823,
+   "hi": 0.02294466072953896
+  },
+  "rosh/gain/qwen32b": {
+   "point": 0.007923780943102199,
+   "lo": 0.004648948621520307,
+   "hi": 0.011335793006765078
+  },
+  "rosh/gain/llama70b": {
+   "point": 0.0199045661743269,
+   "lo": 0.014984817750031038,
+   "hi": 0.02505831402276085
+  },
+  "rosh/gain/deepseek67b": {
+   "point": 0.010700748821299899,
+   "lo": 0.006121321097669383,
+   "hi": 0.015295525190912904
+  },
+  "rosh/closed": {
+   "point": 0.756170829852007,
+   "lo": 0.6395652476264811,
+   "hi": 0.8480492542723326
+  },
+  "rosh/lowered": {
+   "point": 0.0,
+   "lo": 0.0,
+   "hi": 1.0
+  },
+  "rosh/gap_before_mean": {
+   "point": 0.038566652562561754,
+   "lo": 0.0312392043689087,
+   "hi": 0.04614213923299016
+  },
+  "orbit/gain/llama3b": {
+   "point": 0.024808409365125628,
+   "lo": 0.017715096342102787,
+   "hi": 0.03219124974957719
+  },
+  "orbit/gain/mistral7b": {
+   "point": 0.06332031962983242,
+   "lo": 0.05216132046055657,
+   "hi": 0.07500718653225107
+  },
+  "orbit/gain/gemma9b": {
+   "point": 0.02531805349129934,
+   "lo": 0.00927120839595207,
+   "hi": 0.04148946623098914
+  },
+  "orbit/gain/mistral24b": {
+   "point": 0.02002723633027781,
+   "lo": 0.008516282079563536,
+   "hi": 0.03193916361281556
+  },
+  "orbit/gain/gemma27b": {
+   "point": 0.009810056819393842,
+   "lo": 0.00028781897859654366,
+   "hi": 0.019429221747944207
+  },
+  "orbit/gain/qwen32b": {
+   "point": 0.015752151764909295,
+   "lo": 0.005779593456305469,
+   "hi": 0.026269150449373155
+  },
+  "orbit/gain/llama70b": {
+   "point": 0.009489455107463796,
+   "lo": 0.001469561385207166,
+   "hi": 0.01804272877098414
+  },
+  "orbit/gain/deepseek67b": {
+   "point": 0.010449482414907285,
+   "lo": 0.0034800930362157366,
+   "hi": 0.017608845982307553
+  },
+  "orbit/closed": {
+   "point": 0.548241874819172,
+   "lo": 0.401905825168917,
+   "hi": 0.6676939292102725
+  },
+  "orbit/lowered": {
+   "point": 2.0,
+   "lo": 2.0,
+   "hi": 7.0
+  },
+  "orbit/gap_before_mean": {
+   "point": 0.03840479610679294,
+   "lo": 0.031068157008190135,
+   "hi": 0.045982960193283795
+  },
+  "nllb/gain/llama3b": {
+   "point": 0.042491282715004686,
+   "lo": 0.027147311874122743,
+   "hi": 0.05752411656614865
+  },
+  "nllb/gain/mistral7b": {
+   "point": 0.09472387955331452,
+   "lo": 0.07432020992239671,
+   "hi": 0.11552624101469211
+  },
+  "nllb/gain/gemma9b": {
+   "point": 0.02206047934993105,
+   "lo": 0.012001543362759987,
+   "hi": 0.03226433649622309
+  },
+  "nllb/gain/mistral24b": {
+   "point": 0.004729616012781546,
+   "lo": -0.0038478331173196567,
+   "hi": 0.01321442398345304
+  },
+  "nllb/gain/gemma27b": {
+   "point": 0.003598324574565659,
+   "lo": -0.009420064664262729,
+   "hi": 0.01636500844674251
+  },
+  "nllb/gain/qwen32b": {
+   "point": -0.006898566596264866,
+   "lo": -0.014816471194654818,
+   "hi": 0.0009816302866314725
+  },
+  "nllb/gain/llama70b": {
+   "point": -0.0019212398337846714,
+   "lo": -0.009703537259889055,
+   "hi": 0.0059346408072127555
+  },
+  "nllb/gain/deepseek67b": {
+   "point": -1.3037407878835339e-05,
+   "lo": -0.010942291304207027,
+   "hi": 0.010478444005681275
+  },
+  "nllb/closed": {
+   "point": 0.5175869203618808,
+   "lo": 0.3765032740231309,
+   "hi": 0.6557427083620636
+  },
+  "nllb/lowered": {
+   "point": 9.0,
+   "lo": 6.0,
+   "hi": 15.0
+  },
+  "nllb/gap_before_mean": {
+   "point": 0.03834397956208531,
+   "lo": 0.0310082744933144,
+   "hi": 0.04591339320703194
+  },
+  "rosh_minus_orbit/closed": {
+   "point": 0.20792895503283504,
+   "lo": 0.11428515721886418,
+   "hi": 0.30978312818089654,
+   "p_rosh_not_better": 0.0
+  },
+  "rosh_minus_orbit/lowered": {
+   "point": -2.0,
+   "lo": -6.0,
+   "hi": -2.0,
+   "p_rosh_not_fewer": 0.0003
+  },
+  "rosh_minus_nllb/closed": {
+   "point": 0.2385839094901262,
+   "lo": 0.06535116012699248,
+   "hi": 0.41414544441758516,
+   "p_rosh_not_better": 0.0019
+  },
+  "rosh_minus_nllb/lowered": {
+   "point": -9.0,
+   "lo": -14.024999999999977,
+   "hi": -6.0,
+   "p_rosh_not_fewer": 0.0
+  }
+ },
+ "subjects": {
+  "rosh/gain/llama3b": {
+   "point": 0.04363324112330291,
+   "lo": 0.0358216896358379,
+   "hi": 0.051996844656652275
+  },
+  "rosh/gain/mistral7b": {
+   "point": 0.10617309410875087,
+   "lo": 0.09298139837473493,
+   "hi": 0.119401745927236
+  },
+  "rosh/gain/gemma9b": {
+   "point": 0.029815959209506304,
+   "lo": 0.024668606075057855,
+   "hi": 0.035256514107642994
+  },
+  "rosh/gain/mistral24b": {
+   "point": 0.009210928666415374,
+   "lo": 0.005064270117308941,
+   "hi": 0.013518839258305972
+  },
+  "rosh/gain/gemma27b": {
+   "point": 0.016831886181058797,
+   "lo": 0.0105897197638764,
+   "hi": 0.023179003338481722
+  },
+  "rosh/gain/qwen32b": {
+   "point": 0.007923780943102199,
+   "lo": 0.004290370364500073,
+   "hi": 0.011885405946128242
+  },
+  "rosh/gain/llama70b": {
+   "point": 0.0199045661743269,
+   "lo": 0.014776367398656393,
+   "hi": 0.025170246101626454
+  },
+  "rosh/gain/deepseek67b": {
+   "point": 0.010700748821299899,
+   "lo": 0.005807294192489434,
+   "hi": 0.015740806270408865
+  },
+  "rosh/closed": {
+   "point": 0.756170829852007,
+   "lo": 0.6320470279299218,
+   "hi": 0.8424179828919168
+  },
+  "rosh/lowered": {
+   "point": 0.0,
+   "lo": 0.0,
+   "hi": 1.0
+  },
+  "rosh/gap_before_mean": {
+   "point": 0.038566652562561754,
+   "lo": 0.030512523664853346,
+   "hi": 0.0477447589838817
+  },
+  "orbit/gain/llama3b": {
+   "point": 0.024808409365125628,
+   "lo": 0.017094871507983164,
+   "hi": 0.03297494220590798
+  },
+  "orbit/gain/mistral7b": {
+   "point": 0.06332031962983242,
+   "lo": 0.051891576594042796,
+   "hi": 0.07454300913779299
+  },
+  "orbit/gain/gemma9b": {
+   "point": 0.02531805349129934,
+   "lo": 0.007599819506341879,
+   "hi": 0.043659789250271974
+  },
+  "orbit/gain/mistral24b": {
+   "point": 0.02002723633027781,
+   "lo": 0.007647064720755615,
+   "hi": 0.03328360077992447
+  },
+  "orbit/gain/gemma27b": {
+   "point": 0.009810056819393842,
+   "lo": 0.00014915863907974123,
+   "hi": 0.01912522191552443
+  },
+  "orbit/gain/qwen32b": {
+   "point": 0.015752151764909295,
+   "lo": 0.005511633689479334,
+   "hi": 0.02645015038138026
+  },
+  "orbit/gain/llama70b": {
+   "point": 0.009489455107463796,
+   "lo": 0.0009989595027208586,
+   "hi": 0.018160064489912475
+  },
+  "orbit/gain/deepseek67b": {
+   "point": 0.010449482414907285,
+   "lo": 0.002481022854368553,
+   "hi": 0.019135839960841262
+  },
+  "orbit/closed": {
+   "point": 0.548241874819172,
+   "lo": 0.38902614232523935,
+   "hi": 0.6716478763266528
+  },
+  "orbit/lowered": {
+   "point": 2.0,
+   "lo": 2.0,
+   "hi": 7.0
+  },
+  "orbit/gap_before_mean": {
+   "point": 0.03840479610679294,
+   "lo": 0.030365338425503246,
+   "hi": 0.04759400251600477
+  },
+  "nllb/gain/llama3b": {
+   "point": 0.042491282715004686,
+   "lo": 0.028683328376381507,
+   "hi": 0.057141615825342995
+  },
+  "nllb/gain/mistral7b": {
+   "point": 0.09472387955331452,
+   "lo": 0.0751793478996512,
+   "hi": 0.11403145114461184
+  },
+  "nllb/gain/gemma9b": {
+   "point": 0.02206047934993105,
+   "lo": 0.01183876393990776,
+   "hi": 0.03219112193470477
+  },
+  "nllb/gain/mistral24b": {
+   "point": 0.004729616012781546,
+   "lo": -0.003436344223271251,
+   "hi": 0.012797803963900713
+  },
+  "nllb/gain/gemma27b": {
+   "point": 0.003598324574565659,
+   "lo": -0.009039797821421332,
+   "hi": 0.015931897173784976
+  },
+  "nllb/gain/qwen32b": {
+   "point": -0.006898566596264866,
+   "lo": -0.015149071271135595,
+   "hi": 0.0010080188037384433
+  },
+  "nllb/gain/llama70b": {
+   "point": -0.0019212398337846714,
+   "lo": -0.01027912999722708,
+   "hi": 0.006324164477601859
+  },
+  "nllb/gain/deepseek67b": {
+   "point": -1.3037407878835339e-05,
+   "lo": -0.011299356229344379,
+   "hi": 0.011611591485283668
+  },
+  "nllb/closed": {
+   "point": 0.5175869203618808,
+   "lo": 0.3741966697614159,
+   "hi": 0.666975249096113
+  },
+  "nllb/lowered": {
+   "point": 9.0,
+   "lo": 6.0,
+   "hi": 15.0
+  },
+  "nllb/gap_before_mean": {
+   "point": 0.03834397956208531,
+   "lo": 0.030301279964162216,
+   "hi": 0.04753893729105476
+  },
+  "rosh_minus_orbit/closed": {
+   "point": 0.20792895503283504,
+   "lo": 0.11073900781149901,
+   "hi": 0.320148725428301,
+   "p_rosh_not_better": 0.0
+  },
+  "rosh_minus_orbit/lowered": {
+   "point": -2.0,
+   "lo": -7.0,
+   "hi": -2.0,
+   "p_rosh_not_fewer": 0.0001
+  },
+  "rosh_minus_nllb/closed": {
+   "point": 0.2385839094901262,
+   "lo": 0.05850255135668527,
+   "hi": 0.39501653359200756,
+   "p_rosh_not_better": 0.0044
+  },
+  "rosh_minus_nllb/lowered": {
+   "point": -9.0,
+   "lo": -15.0,
+   "hi": -6.0,
+   "p_rosh_not_fewer": 0.0
+  }
+ }
+}

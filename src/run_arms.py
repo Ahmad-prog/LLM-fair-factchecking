@@ -44,7 +44,9 @@ ap.add_argument('--load_4bit', action='store_true')
 ap.add_argument('--no_remote_code', action='store_true')
 ap.add_argument('--limit', type=int, default=0, help='smoke test on the first n facts')
 ap.add_argument('--out_suffix', default='', help='e.g. _d3: write results/arms_<tag>_d3.json')
+ap.add_argument('--date_string', default=None, help="pin the date that some chat templates write into the prompt (Llama-3.2-3B and Mistral-Small-24B use today's date), underscores for spaces, e.g. 23_Dec_2026; default: the day of the run")
 args = ap.parse_args()
+DATE_KW = {'date_string': args.date_string.replace('_', ' ')} if args.date_string else {}
 
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
@@ -154,7 +156,7 @@ def chunks(s, b):
 def enc(st, lg):
     m = [[{'role': 'user', 'content': INSTR[lg] + s}] for s in st]
     e = tok.apply_chat_template(m, add_generation_prompt=True, padding=True,
-                                return_tensors='pt', return_dict=True)
+                                return_tensors='pt', return_dict=True, **DATE_KW)
     return {k: v.to(DEV) for k, v in e.items()}
 
 

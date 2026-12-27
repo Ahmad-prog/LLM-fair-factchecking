@@ -16,7 +16,10 @@ state at the answer position, which is where the read-out looks, so the hook dif
 necessity; everything downstream of it is theirs.
 
 Writes results/rosh_<data_name>_<tag>_<apply>.json (run from the repo root; --lsi_dir is
-the LSI clone, and the output path is resolved relative to it as ../../results).
+the LSI clone, and the output path is resolved relative to it as ../../results). With --save_preds the file is
+results/rosh_<data_name>_<tag>_<apply>_preds.json and also holds the per-item predictions and the held-out indices,
+which the paired bootstrap of the paper's KLAR table needs (src/paper/klar_bootstrap.py); --no_control skips the
+scrambled-correspondence control.
 """
 import os, sys, json, argparse, warnings
 for _v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS'):
@@ -46,6 +49,8 @@ ap.add_argument('--apply', default='last', choices=['last', 'all'],
                      "final position, so a last-position correction cannot register "
                      "there at all - 'all' is required for that metric to move.")
 ap.add_argument('--load_4bit', action='store_true')
+ap.add_argument('--save_preds', action='store_true', help='also save per-item predictions (for the paired bootstrap)')
+ap.add_argument('--no_control', action='store_true', help='skip the scrambled-correspondence control')
 ap.add_argument('--dtype', default='float16', choices=['float16', 'bfloat16'])
 args = ap.parse_args()
 # their metric class reads args.batch_size and args.max_length directly off the
@@ -254,7 +259,7 @@ def evaluate(apply_rosh):
     # not the full pairwise mean. Both are kept: agreement_en is the comparable one.
     with_en = float(np.mean([ag['en'][l] for l in LANGS if l != 'en']))
     rc_en = float(np.mean([rc['en'][l] for l in LANGS if l != 'en']))  # nan-safe by np.mean
-    return dict(acc=accs, agreement=average_agreement(ag), agreement_en=with_en,
+    return dict(**({'preds': preds} if args.save_preds else {}), acc=accs, agreement=average_agreement(ag), agreement_en=with_en,
                 agreement_matrix=ag, rankc=average_agreement(rc), rankc_en=rc_en,
                 spearman=sp_avg)
 
@@ -265,6 +270,8 @@ res['after'] = evaluate(True)
 
 # scrambled-correspondence control: same layers, same means, English rows permuted before
 # the fit. If the pairing is what carries the result, this must lose most of the gain.
+if args.no_control:
+    args.seeds = 0
 rs = np.random.RandomState(7)
 ctl = []
 saved = {l: dict(stacks[l]) for l in NONEN}
@@ -286,7 +293,9 @@ for lg in NONEN:
 res['control'] = ctl
 
 os.makedirs('../../results', exist_ok=True)
-json.dump(res, open(f'../../results/rosh_{args.data_name}_{args.tag}_{args.apply}.json',
+if args.save_preds:
+    res['test_idx'] = [int(i) for i in te]
+json.dump(res, open(f'../../results/rosh_{args.data_name}_{args.tag}_{args.apply}' + ('_preds' if args.save_preds else '') + '.json',
                     'w'), indent=1)
 b, a = res['before'], res['after']
 mean = lambda d: float(np.mean([d['acc'][l] for l in NONEN]))

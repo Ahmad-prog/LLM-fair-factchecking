@@ -1,0 +1,20 @@
+AUROC self-check passed
+== claims
+  rosh/closed                +0.756 [+0.640, +0.848]
+  orbit/closed               +0.548 [+0.402, +0.668]
+  nllb/closed                +0.518 [+0.377, +0.656]
+  rosh_minus_orbit/closed    +0.208 [+0.114, +0.310]  p_not_better 0.0000
+  rosh_minus_nllb/closed     +0.239 [+0.065, +0.414]  p_not_better 0.0019
+  rosh/lowered               +0.000 [+0.000, +1.000]
+  orbit/lowered              +2.000 [+2.000, +7.000]
+  nllb/lowered               +9.000 [+6.000, +15.000]
+== subjects
+  rosh/closed                +0.756 [+0.632, +0.842]
+  orbit/closed               +0.548 [+0.389, +0.672]
+  nllb/closed                +0.518 [+0.374, +0.667]
+  rosh_minus_orbit/closed    +0.208 [+0.111, +0.320]  p_not_better 0.0000
+  rosh_minus_nllb/closed     +0.239 [+0.059, +0.395]  p_not_better 0.0044
+  rosh/lowered               +0.000 [+0.000, +1.000]
+  orbit/lowered              +2.000 [+2.000, +7.000]
+  nllb/lowered               +9.000 [+6.000, +15.000]
+wrote paper_results/boot_final.json

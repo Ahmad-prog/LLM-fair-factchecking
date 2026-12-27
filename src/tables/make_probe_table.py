@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Read-out against a linear probe (Section 5.1 and its appendix table).
+"""[Earlier version of the paper. This paper: Section 3 numbers from src/paper/paper_numbers.py, table from
+ src/paper/probe_share.py.]
+
+Read-out against a linear probe (Section 5.1 and its appendix table).
 
 Reads results/probe_compare_<tag>.json (src/probe_compare.py) for the probe, and
 results/lookup_<tag>.json for the read-out before and after RoSh. The probe is the best

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Main results (Table 1) and per-language results (Table 2), held out.
+"""[Earlier version of the paper (seven languages, the first RoSh runs). This paper: src/paper/main_table.py.]
+
+Main results (Table 1) and per-language results (Table 2), held out.
 
 Reads, for each of the eight models:
   results/lookup_<tag>.json   English AUROC, per-language AUROC before and after the depth-3

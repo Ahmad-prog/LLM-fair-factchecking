@@ -1,44 +1,61 @@
-# Fair Fact-Checking: Closing the Cross-Lingual Gap in LLM Factual Judgement with RoSh
+# Closing the Cross-Lingual Gap in LLM Factual Judgement with RoSh
 
-Code for the paper. A language model asked whether a factual claim is true judges it better
-in English than in the same claim in another language. This repository measures that gap on
-eight models and eight languages, and implements **RoSh**, a per-language shift and rotation
-of the residual stream, fitted in closed form (orthogonal Procrustes) and applied at inference
-time, with no training and no weight modified.
+Code and result files for the paper. A language model asked whether a factual claim is true judges it better
+in English than the same claim in another language. On 1,500 parallel claims from BMLAMA-53, in English and six
+other languages (Portuguese, Polish, German, Chinese, Russian, Turkish), every one of eight instruction-tuned
+models (3B to 70B) scores higher in English on average. **RoSh** moves the hidden state at the answer position
+toward that of the same claim in English: for each language, a rotation and a shift at each of three layers,
+each the closed-form orthogonal Procrustes solution on 750 parallel claims. No gradient is taken, no weight is
+changed, no strength is tuned, and truth labels only choose the layers.
 
-Every experiment in the paper can be rerun from this code: the dataset builder reproduces
-the paper's claim set byte for byte, and every split, permutation, fold and bootstrap is seeded.
+On the 750 held-out claims, RoSh closes 76% of the gap [64, 85] and lowers no model-language pair by more than
+0.01 AUROC. ORBIT (one offset per language, one layer and strength per model) closes 55% and lowers 2 pairs;
+translating the claim into English with NLLB closes 52% and lowers 9. Given a layer and a strength for each
+language, ORBIT closes 72%, with strengths up to 500 (the ORBIT paper uses 0.05); within its own grid (strength at
+most 0.5) it closes 5%.
 
----
+**Check the paper's numbers (CPU, minutes):** `bash scripts/make_paper.sh` recomputes every table, figure and
+number of the paper from the result files in `paper_results/` and says whether they match the shipped ones.
+**Rerun the experiments (GPU):** see [Reproduce](#reproduce).
 
 ## Contents
 
 ```
+paper_results/          the result files behind every number in the paper (README inside lists each file)
 src/
-  build_parallel_dataset.py  the paper's dataset: 1,500 parallel claims x 8 languages from BMLAMA-53
-  run_lookup.py              the method: per-language greedy layer search, shift + rotation, scrambled control
-  run_arms.py                the control suite (all arms, fitted and scored identically)
-  probe_compare.py           linear probe per language and layer (Section 5.1)
-  estimator_check.py         canonical vs default Procrustes solution (Appendix B)
-  run_rosh_external.py       RoSh on KLAR and mParaRel with the LSI baseline's own code
-  run_rosh_mt_encorrect.py   the same on mParaRel split by MT system, English-correct subset
-  prep_mpararel.py           stage mParaRel in the form LSI's loader reads
-  prep_mpararel_mt.py        split it by the machine-translation system of each template
-  find_flips.py              claims judged right in English and wrong in another language
-  prep_incline_data.py, collect_*.py   baseline data and result collectors
-  tables/                    every table in the paper from the JSON results (CPU, seconds)
+  build_parallel_dataset.py  the dataset: 1,500 parallel claims from BMLAMA-53
+  run_lookup_rs.py           RoSh with per-claim held-out scores (the paper's RoSh numbers, split seed 0)
+  run_lookup.py              the first RoSh fit on the same split (layer stacks reused by the controls and the
+                             rotation check; candidate layers of the probe)
+  probe_compare.py           linear probe per language and candidate layer (Section 3)
+  run_arms.py                every control (Section 5.3)
+  estimator_check.py         default against canonical Procrustes solution (appendix rotation check)
+  run_orbit.py               ORBIT on the paper's split: per model, per language (--perlang_full), own grid (--grid_noar)
+  nllb600_translate.py       every claim translated into English with NLLB-200-distilled-600M
+  rb_score_bt.py             unmodified scores on the original and on the translated claims (NLLB baseline)
+  run_rosh_external.py       RoSh on KLAR inside LSI's code (--save_preds: per-item predictions)
+  run_ext_baselines.py       ORBIT and NLLB on KLAR
+  date_check.py              Llama-3.2-3B with the date of each run pinned (appendix, same starting point)
+  paper/                     every table, figure and number of the paper from the result files (CPU)
+    boot_final.py              paired bootstrap: Table 1 intervals, Section 5.2, appendix statistics
+    main_table.py              Table 1        fig_gaps.py  Figure 2        fig_overview.py  Figure 1 (schematic)
+    orbit_ladder.py            every ORBIT setting against RoSh (Section 5.2)   orbit_table.py  its appendix table
+    depth_foldB.py             why three layers (Section 4)
+    probe_share.py             appendix probe table
+    appendix_tables.py         the other appendix tables
+    klar_bootstrap.py          KLAR without Arabic (Section 5.4)   klar_arabic_format.py  KLAR's Arabic prompt format
+    paper_numbers.py           every number in the text -> paper_results/paper_numbers.json
 scripts/
-  run_revision.sh            revision experiments (section 6)
-  run_main.sh                lookup + arms + probe for all eight models
-  run_estimator_check.sh     Appendix B
-  run_external.sh            KLAR, mParaRel, and the MT-system split
-  run_lsi_baseline.sh        optional: our reproduction of the LSI baseline
-  make_tables.sh             all tables
-configs/models.tsv           the eight models and their exact run settings
-baselines/                   patches that make the baselines' released code runnable
+  run_paper.sh               every GPU run of RoSh, the probe, the controls, the rotation check and KLAR
+  run_acl_baselines.sh       ORBIT per model, per language, own grid, and NLLB
+  run_ext_baselines.sh       ORBIT and NLLB on KLAR
+  make_paper.sh              every table, figure and number (CPU)
+  common.sh                  models and per-model flags used by every script
+configs/models.tsv           the eight models and their run settings
+baselines/                   patches that make baseline code runnable (LSI is needed for KLAR)
 ```
 
-No result files are included; every script writes its own JSON into `results/`.
+The rest of `src/` and `scripts/` belongs to an earlier version of the paper (see [Other code](#other-code)).
 
 ## Install
 
@@ -49,9 +66,9 @@ pip install -r requirements.txt
 export HF_TOKEN=...          # only for gated models (Llama)
 ```
 
-The paper's runs used Python 3.12.3, the exact versions in `requirements.txt`, CUDA 13.1 and
-one NVIDIA RTX PRO 6000 Blackwell (96 GB) per run. Every model fits on one such card; the two
-largest run in 4-bit.
+The runs used Python 3.12.3, the versions in `requirements.txt`, CUDA 13.1 and one NVIDIA RTX PRO 6000
+Blackwell (96 GB) per run. Every model fits on one such card; the two largest run in 4 bits. `make_paper.sh`
+needs only `numpy`, `scikit-learn` and `matplotlib`.
 
 ## Models
 
@@ -66,214 +83,149 @@ largest run in 4-bit.
 | llama70b | `unsloth/Llama-3.3-70B-Instruct-bnb-4bit` | 80 | 8,192 | 4-bit (pre-quantised) | 3 | 8 |
 | deepseek67b | `deepseek-ai/deepseek-llm-67b-chat` | 95 | 8,192 | 4-bit (`--load_4bit`) | 3 | 8 |
 
-The same flags are used for every script that loads a model (`scripts/common.sh`). External
-benchmarks use `Qwen/Qwen3-8B`, `meta-llama/Llama-3.1-8B` and `CohereLabs/aya-expanse-8b`.
+The same flags are used by every script that loads a model (`scripts/common.sh`). KLAR uses `Qwen/Qwen3-8B`,
+`meta-llama/Llama-3.1-8B` and `CohereLabs/aya-expanse-8b`.
 
-**Tokenizer check.** Before any activation is collected, the first claim of every language
-is round-tripped through encode and decode. If the text does not come back exactly, the
-scripts fall back to the checkpoint's `tokenizer.json`, and stop if that fails too. This
-matters for `deepseek-llm-67b-chat`, whose default slow tokenizer drops non-Latin script
-(Arabic, Chinese and Russian prompts come out empty); its `tokenizer.json` passes.
+**Tokenizer check.** Before any activation is collected, the first claim of every language is round-tripped
+through encode and decode. If the text does not come back exactly, the scripts fall back to the checkpoint's
+`tokenizer.json` (the fast tokenizer), and stop if that fails too. This matters for `deepseek-llm-67b-chat`,
+whose default slow tokenizer drops non-Latin script.
 
-## 1. Dataset
+**The date in two chat templates.** The templates of Llama-3.2-3B and Mistral-Small-24B write today's date into
+the system prompt, so their scores depend slightly on the day of a run. Every script that builds a prompt takes
+`--date_string 23_Dec_2026` (`DATE=23_Dec_2026` in the run scripts); `paper_results/README.md` gives the day of
+each of the paper's runs. Pinning Llama-3.2-3B's date reproduces its runs exactly; on Mistral-Small-24B runs on
+different days agree within 0.001 AUROC.
+
+## Dataset
 
 ```bash
-git clone https://github.com/Betswish/Cross-Lingual-Consistency benchmark_src
-git -C benchmark_src checkout 13c9d46
+bash scripts/run_paper.sh data              # clones BMLAMA's release at 13c9d46, then:
 python src/build_parallel_dataset.py        # -> data/bm8_parallel.json
 md5sum data/bm8_parallel.json               # a5f6049e10850e166832165530363886
 ```
 
-1,500 facts (750 true, 750 false), each in identical form in English, Portuguese, Polish,
-German, Arabic, Chinese, Russian and Turkish, from BMLAMA-53 (Apache-2.0). A false claim
-replaces the object with a distractor from BMLAMA's candidate list, at the same candidate
-index in every language. The relation "maintains diplomatic relations with" is excluded,
-because its distractors are usually also true. The claims are not redistributed here; the
-builder reconstructs them from the original release.
+1,500 facts (750 true, 750 false) from BMLAMA-53 (Apache-2.0), each in the same form in English, Portuguese,
+Polish, German, Arabic, Chinese, Russian and Turkish. A false claim replaces the object with another candidate
+from BMLAMA's list, at the same candidate index in every language. The relation "maintains diplomatic relations
+with" is excluded, because its distractors are usually also true. The paper leaves Arabic out (Section 2); the
+file keeps it. The claims are not redistributed here; the builder reconstructs them from the original release.
 
-**Prompt.** Each claim is shown in its own language, wrapped in the model's chat template:
+**Prompt.** Each claim is shown in its own language, as one user turn through the model's chat template:
 
 ```
 Is the following statement true or false? Answer with only the word TRUE or FALSE.
 Statement: {claim}
 ```
 
-The instruction is translated into each language (`INSTR` in `run_lookup.py`); the answer
-words stay `TRUE` / `FALSE`. The score of a claim is the logit of the best `TRUE` variant
-minus that of the best `FALSE` variant (`TRUE`, `True`, with and without a leading space) at
-the answer position. AUROC of this score is the primary metric.
+The instruction is translated into each language (`INSTR` in `run_lookup_rs.py`); the answer words stay `TRUE` /
+`FALSE`. The score of a claim is the logit of the best `TRUE` variant minus that of the best `FALSE` variant
+(`TRUE`, `True`, with and without a leading space) at the answer position. AUROC of this score is the metric.
 
-## 2. Main experiment: lookup, controls, probe
+## Where each part of the paper comes from
+
+| Paper | Result files (`paper_results/`) | Run | Table / number |
+|---|---|---|---|
+| Table 1, Figure 2, gap closed and lowered pairs, Section 5.2 | `scores/` (RoSh, ORBIT per model, NLLB), `boot_final.json` | `run_paper.sh rosh`, `run_acl_baselines.sh orbit`, `run_acl_baselines.sh pivot` | `main_table.py`, `fig_gaps.py`, `boot_final.py`, `paper_numbers.py` |
+| Section 3, appendix probe table | `probe_compare_<m>.json` | `run_paper.sh stacks`, `run_paper.sh probe` | `paper_numbers.py`, `probe_share.py` |
+| Section 4, why three layers | `scores/lookup_rs0*_<m>.json`, `perlang_full/depth_foldB.json` | `run_paper.sh rosh` | `depth_foldB.py` |
+| Section 5.2, ORBIT per language and within its own grid | `perlang_full/orbit_<m>_perlang.*`, `perlang_full/orbit_<m>_gridnoar.*`, `perlang_full/orbit_ladder_numbers.json` | `run_acl_baselines.sh orbit_perlang`, `orbit_grid` | `orbit_ladder.py`, `orbit_table.py` |
+| Section 5.3, controls | `arms_<m>_d3.json` | `run_paper.sh controls` | `paper_numbers.py`, `appendix_tables.py` |
+| Section 5.4, KLAR | `klar/`, `klar_bootstrap_noar.json` | `run_paper.sh klar`, `run_ext_baselines.sh orbit` / `pivot` | `klar_bootstrap.py`, `klar_arabic_format.py`, `appendix_tables.py` |
+| Appendix: models and layers, overlap between the halves, statistics, results per language | `scores/`, `boot_final.json`, `data/bm8_parallel.json` | as above | `appendix_tables.py` |
+| Appendix: prompts and claims | `INSTR` in `run_lookup_rs.py`, `data/bm8_parallel.json` | `run_paper.sh data` | - |
+| Appendix: rotation check | `estimator_check/` | `run_paper.sh rotation` | `appendix_tables.py` |
+| Appendix: ORBIT's choices, same starting point | `orbit_<m>.json`, `scores/`, `perlang_full/date_check_llama3b.json`, `orbit_llama70b_ext/` | `run_acl_baselines.sh orbit`, `src/date_check.py` | `appendix_tables.py` |
+
+## Reproduce
+
+Steps, in order (each loops over the eight models; `GPU=<id>` picks the card, `ONLY="llama3b gemma9b"` a subset):
 
 ```bash
-GPU=0 bash scripts/run_main.sh                       # all eight models
-GPU=1 ONLY="llama3b gemma9b" bash scripts/run_main.sh  # or a subset, e.g. one lane per GPU
+bash scripts/run_paper.sh data
+GPU=0 bash scripts/run_paper.sh rosh            # RoSh, per-claim scores (split seed 0, three layers)
+GPU=0 bash scripts/run_paper.sh stacks          # first fit on the same split: layer stacks and candidate layers
+GPU=0 bash scripts/run_paper.sh probe           # linear probe
+GPU=0 bash scripts/run_paper.sh controls        # every control at three layers
+GPU=0 bash scripts/run_paper.sh rotation        # rotation check (Llama-3.2-3B, Gemma-2-9B)
+GPU=0 bash scripts/run_acl_baselines.sh orbit           # ORBIT per model
+GPU=0 bash scripts/run_acl_baselines.sh orbit_perlang   # ORBIT per language (resumes the orbit run)
+GPU=0 bash scripts/run_acl_baselines.sh orbit_grid      # ORBIT within its own grid (resumes the orbit run)
+GPU=0 bash scripts/run_acl_baselines.sh pivot           # NLLB
 ```
 
-Per model this runs, in order:
+**What happens in a RoSh run** (`run_lookup_rs.py --split_seed 0 --step {2|3} --depth 3`). The claims are split
+once into 750 fit and 750 held-out claims, and the fit half again into folds A and B of 375. For each language,
+every s-th layer between 15% and 97% of depth is a candidate. At each candidate the shift and rotation are fitted
+on fold A and the corrected model's AUROC is scored on fold B; the best layer is refitted on all 750 fit claims
+and kept, and the search repeats with it in place until three layers are chosen. The held-out half is scored once,
+at the end.
 
-1. **`run_lookup.py --step {2|3} --depth 3 --seeds 3`**: the method. The claims are split
-   once into 750 fit / 750 held out; the fit half is split again into two folds of 375. For
-   each language, every s-th layer between 15% and 97% of depth is a candidate
-   (`range(max(1, int(0.15 L)), min(L-1, int(0.97 L)) + 1, s)`, 12 to 27 candidates). At each
-   candidate the shift and rotation are fitted on fold A and the corrected model's AUROC is
-   scored on fold B; the best layer is refitted on all 750 fit claims and kept, and the sweep
-   repeats with it in place, up to three layers (layers within +/-1 of a chosen one are
-   skipped). The held-out half is scored once, at the end. Writes `results/lookup_<tag>.json`.
-2. **`run_arms.py --depth 2 --seeds 3`**: every control at the layers chosen above: shift
-   only, rotation only, unconstrained (ridge) map, scrambled pairing, random rotation, random
-   shift, random shift + rotation, right map at the wrong layer, inverse map on English,
-   English to itself, English rows unpaired. Writes `results/arms_<tag>.json`.
-3. **`probe_compare.py`**: an L2-regularised logistic probe on the standardised residual
-   stream at every candidate layer, per language, fitted on the fit half and scored once on
-   the held-out half. Writes `results/probe_compare_<tag>.json`.
+**Collect the result files** of a rerun in one folder with the layout of `paper_results/` (file names in
+`paper_results/README.md`; `scores/SOURCES.json` names each method's file per model), then
+`RES=<folder> bash scripts/make_paper.sh`.
 
-## 3. Appendix B: non-uniqueness of the rotation
+**KLAR.** RoSh runs inside the code of latent-space intervention (LSI), with LSI's data loader and accuracy scorer,
+so only the correction differs:
 
 ```bash
-GPU=0 bash scripts/run_estimator_check.sh
-```
-
-With 750 fit claims and d >= 3,072, the Procrustes solution is fixed only on the directions
-the data spans. This refits Llama-3B and Gemma-9B at the paper's layers with the canonical
-solution (the optimal rotation closest to the identity, det +1) and compares it with the
-default SVD solution, with per-layer diagnostics.
-
-## 4. External benchmarks (KLAR, mParaRel)
-
-RoSh is run inside the code of latent-space intervention (LSI), with LSI's data loader and
-metrics, so only the correction differs.
-
-```bash
-# LSI, with the small fixes it needs (see baselines/lsi.patch)
 git clone https://github.com/FaezeGhorbanpour/LatentInterventionCrosslingualFactuality baselines/LSI
 git -C baselines/LSI checkout 68f5ffe && git -C baselines/LSI apply ../../baselines/lsi.patch
-# KLAR
 git clone https://github.com/boschresearch/KLAR-CLC baselines/KLAR-CLC
 git -C baselines/KLAR-CLC checkout 02f73c5
 mkdir -p baselines/LSI/data && ln -s ../../KLAR-CLC/klar baselines/LSI/data/klar
-# mParaRel, and its split by machine-translation system
-python src/prep_mpararel.py                  # -> baselines/LSI/data/mpararel (from the HF Hub)
-git clone https://github.com/coastalcph/mpararel data/mpararel_github
-git -C data/mpararel_github checkout 7153b7b
-python src/prep_mpararel_mt.py               # -> baselines/LSI/data/mpararel_{bing,google,opus,m2m100,mbart50}
-# run
-GPU=0 bash scripts/run_external.sh
+GPU=0 bash scripts/run_paper.sh klar                    # RoSh, with per-item predictions
+GPU=0 bash scripts/run_ext_baselines.sh orbit           # ORBIT
+GPU=0 bash scripts/run_ext_baselines.sh pivot           # NLLB
+python src/paper/klar_bootstrap.py <folder with the KLAR result files>
 ```
 
-`lsi.patch` changes three lines: the loader accepts the per-MT-system mParaRel names, RankC
-handles two rankings of different length, and a distractor with an empty label falls back to
-its identifier. None of them touches LSI's correction or its metrics.
-
-The script runs KLAR for all three models and mParaRel for Aya (the one model LSI reports
-there), then Qwen3-8B on each MT-system split of mParaRel with per-claim predictions, and
-prints the translation-system table.
-
-## 5. Tables
-
-```bash
-bash scripts/make_tables.sh
-```
-
-| paper | script | reads |
-|---|---|---|
-| Table 1 (main), Table 2 (per language) | `src/tables/make_main_table.py` | `lookup_*.json`, `arms_*.json` |
-| Section 5.1, probe table | `src/tables/make_probe_table.py` | `probe_compare_*.json`, `lookup_*.json` |
-| Control table, shift / rotation shares | `src/tables/make_arms_table.py` | `arms_*.json` |
-| Layer table | `results/lookup_<tag>.json` → `configs.depth3.per_lang.<lang>.layers` | |
-| Scrambled-control table | `results/lookup_<tag>.json` → `configs.depth1.control`, `z` | |
-| Appendix B | `src/tables/summarize_estimator_check.py` | `estimator_check_*.json` |
-| External benchmarks, MT-system table | `src/tables/summarize_mt_encorrect.py` | `rosh_*.json` |
-
-## 6. Revision experiments
-
-Added during the discussion period. All are driven by `scripts/run_revision.sh` and use the
-same models, flags and protocol as the main run.
-
-```bash
-export FACTCHECK_API_KEY=...                       # Google Fact Check Tools API key (free)
-GPU=0 bash scripts/run_revision.sh rerun            # Appendix Q: per-claim scores, three splits
-GPU=0 bash scripts/run_revision.sh analyse          # Appendix Q and A numbers, real-activation figure
-GPU=0 bash scripts/run_revision.sh factcheck        # Appendix I: 570 real fact-checked claims
-GPU=0 bash scripts/run_revision.sh arms3            # Appendix P, Table 18: controls at three layers
-```
-
-| paper | script | writes |
-|---|---|---|
-| App. I data: fetch, whitelist filter, NLLB-200 translation | `fetch_factcheck.py`, `fetch_factcheck_big.py`, `build_fc_clean.py` | `data/fc_clean_multi.json` |
-| App. I table: the whole procedure on 570 claims | `run_lookup_fc.py --data data/fc_clean_multi.json --save_scores` | `results/lookup_fc_<m>.json`, `scores_fc_<m>.npz` |
-| App. I intervals | `boot_fc.py`, `boot_cmp.py` | stdout |
-| App. I explanations: size, translation, fitting data | `make_bmsub.py` + `run_lookup_fc.py`; `retranslate_aya.py`; `eval_transfer.py`; `build_fc_aux.py` + `run_lookup_aux.py --aux_data data/fc_aux_parallel.json`; `fit_vs_heldout.py` | `results/lookup_bmsub_<m>.json`, `fc_translation_fidelity.json`, `transfer_<m>.json`, `lookup_fcaux_llama3b.json` |
-| App. Q: re-run, split 0 (all models) and splits 1, 2 (six models) | `run_lookup_rs.py --split_seed s --ctrl_seeds_final 20 --save_scores` | `results/lookup_rs<s>_<m>.json`, `scores_rs<s>_<m>.npz` |
-| App. Q tables: intervals, Holm, splits, 20 controls, argmax | `analyze_rs.py`, `export_rs.py` | stdout, `results/rs_summary.json` |
-| App. Q real-activation figure | `fig_capture.py` | `results/fig_real_rs0_llama3b.npz` |
-| App. A overlap between the halves | `leak_check.py` | stdout |
-| App. P Table 18: every arm at three layers | `run_arms.py --depth 3 --out_suffix _d3` | `results/arms_<m>_d3.json` |
-
-`run_lookup_fc.py`, `run_lookup_rs.py` and `run_lookup_aux.py` are `run_lookup.py` with per-claim scores saved
-(`--save_scores`); `run_lookup_aux.py` also adds unlabelled parallel claims to every map fit (`--aux_data`); `run_lookup_rs.py` also takes the split seed and the number of scrambled
-controls on the final recipe, and records the raw argmax verdict (1 TRUE, 0 FALSE, -1 neither).
-Split 0 is the paper's split; it is not bit-identical to the main run because the re-run used a
-newer PyTorch (every entry of Table 2 is reproduced within 0.004).
-
-| what | value | where |
-|---|---|---|
-| re-run splits | `np.random.RandomState(s)`, s = 0 (the paper's), 1, 2 | `run_lookup_rs.py --split_seed` |
-| scrambled controls on the final recipe | 20, `np.random.RandomState(7)` | `run_lookup_rs.py --ctrl_seeds_final 20` |
-| bootstrap | 2,000 resamples of the held-out claims, one resample shared by every language and model, `RandomState(0)`; Holm over the 56 cells | `analyze_rs.py`, `boot_fc.py`, `boot_cmp.py` |
-| fact-check set | `random.seed(0)` balance to 285 / 285; split `RandomState(0)` 285 / 285 | `build_fc_clean.py`, `run_lookup_fc.py` |
+`lsi.patch` changes three lines (dataset names, RankC with two rankings of different length, a distractor with an
+empty label); none touches LSI's correction or its metrics. KLAR's Arabic is fitted but left out of every number
+(`klar_arabic_format.py`: 47.6% of its Arabic prompts put the answer cue before the options).
 
 ## Seeds and hyperparameters
 
-Nothing is tuned on the held-out half, and every source of randomness is seeded:
+Nothing is chosen on the held-out half, and every source of randomness is seeded:
 
 | what | value | where |
 |---|---|---|
 | dataset sample, true/false assignment, distractors, order | `random.seed(0)` | `build_parallel_dataset.py` |
-| fit / held-out split (750 / 750) and inner folds (375 / 375) | `np.random.RandomState(0)` permutation | `run_lookup.py`, `run_arms.py`, `probe_compare.py`, `estimator_check.py` |
+| fit / held-out split (750 / 750) and folds A / B (375 / 375) | `np.random.RandomState(0)` permutation | every script that fits or scores |
 | candidate layers | every s-th layer in [15%, 97%] of depth; s = 2 (<= 46 layers) or 3 | `--lo 0.15 --hi 0.97 --step` |
-| recipe depth | 3 layers (lookup, all tables); arms at the depth-2 stack | `--depth` |
-| layer ranking | AUROC on fold B (all 375 items; `--rank_n 0`) | `run_lookup.py` |
-| rotation | orthogonal Procrustes, R = U V^T from the SVD of A^T B (default solution) | `run_lookup.py` |
-| scrambled-correspondence control | 3 permutations, `np.random.RandomState(7)` | `run_lookup.py --seeds 3` |
-| arms: scrambles, random rotations and shifts | 3 draws each, `np.random.RandomState(7 + i)` for language i | `run_arms.py --seeds 3` |
-| random rotation | Haar: QR of a Gaussian matrix, signs fixed by diag(R) | `run_arms.py` |
-| random shift | same norm as the fitted shift, uniform direction | `run_arms.py` |
-| unconstrained map (ridge) | lambda = 1e-2 x mean eigenvalue of A^T A | `run_arms.py --ridge 1e-2` |
-| operating threshold (accuracy, consistency) | median of the fit-half scores, per language | `run_lookup.py`, `run_arms.py` |
-| probe | standardised features; L2 penalty lambda in {1e-3, 1e-2, 1e-1, 1}; 4 stratified folds, `RandomState(1)`; best candidate layer | `probe_compare.py --folds 4 --grid ...` |
-| canonical rotation (Appendix B) | closest to identity, det +1; zero singular value below 1e-6 sigma_max | `estimator_check.py --rtol 1e-6` |
-| external benchmarks | languages en ar nl ru zh; step 2; depth 3; 3 controls; 250 items to rank layers; answer position; batch 8; split `RandomState(0)`, controls `RandomState(7)`; LSI loader `seed=42` | `run_external.sh` |
-| MT-system confidence intervals | stratified paired bootstrap, B = 5000, `np.random.default_rng(0)` | `summarize_mt_encorrect.py` |
-| LSI baseline (optional) | alpha 0.3 (code default) and 0.6 (paper); layers 28 (Qwen3), 20 (Aya, Llama); n_components 1, hidden_dim 256 | `run_lsi_baseline.sh` |
-| INCLINE baseline (optional) | sigma swept over the 21 values of its own script | `baselines/` |
+| layers per language | 3, chosen greedily by fold-B AUROC | `--depth 3` |
+| rotation | orthogonal Procrustes, R = U V^T from the SVD of A^T B (default solution), after centring | `run_lookup_rs.py` |
+| controls | at the three-layer stacks; scrambles, random rotations and shifts: 3 draws, `np.random.RandomState(7 + i)` for language i; random rotation Haar (QR of a Gaussian matrix, signs fixed by diag(R)); random shift with the fitted shift's norm; free linear map: ridge with lambda = 1e-2 x mean eigenvalue of A^T A | `run_arms.py --depth 3 --seeds 3` |
+| probe | standardised features; L2 penalty lambda in {1e-3, 1e-2, 1e-1, 1} by 4 stratified folds on the fit half, `RandomState(1)`; every candidate layer | `probe_compare.py` |
+| canonical rotation (rotation check) | closest to identity, det +1; zero singular value below 1e-6 sigma_max | `estimator_check.py --rtol 1e-6` |
+| ORBIT per model | offset from folds A, scored on fold B; reference = first 16 vectors; lambda in {0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 1, 2, 5, 10, 20, 50}; stage (a) {0.1, 1, 10} at every candidate layer (RoSh's plus ORBIT's relative depths 1, 2, 4, 8, 16, 32 of 36), stage (b) every lambda at the 3 best layers; edge rule {100, 200, 500}; chosen on the six languages | `run_orbit.py` |
+| ORBIT per language | from the per-model search, every lambda tried for a language at its own 3 best stage-(a) layers, the edge rule per language | `run_orbit.py --perlang_full` |
+| ORBIT within its own grid | as per model, lambda <= 0.5 | `run_orbit.py --grid_noar` |
+| NLLB | NLLB-200-distilled-600M, 4 beams, repetition penalty 1.15, no_repeat_ngram_size 3, max length 256; only the claim is translated, the English instruction is placed around it | `nllb600_translate.py`, `rb_score_bt.py` |
+| bootstrap | 10,000 paired resamples of the 750 held-out claims, and of their 431 subjects, `np.random.default_rng(0)`; 2.5 / 97.5 percentiles | `src/paper/boot_final.py` |
+| KLAR | languages en ar nl ru zh (Arabic left out of every number); step 2; depth 3; 250 fold-B items rank layers; answer position; batch 8; split `RandomState(0)`; LSI loader `seed=42`; bootstrap over questions, 10,000 resamples, seed 0 | `run_paper.sh klar`, `src/paper/klar_bootstrap.py` |
 
-GPU kernels (fp16/bf16 matmuls, SVD, QR) are not bit-deterministic across hardware or
-library versions, so a rerun can differ from the paper in the third decimal; use the pinned
-versions above to stay closest.
-
-## Baselines
-
-The baselines are not redistributed; clone them from their own repositories.
-
-- **LSI** (latent-space intervention): see step 4 and `baselines/lsi.patch`.
-- **INCLINE**: `patch_incline*.py` make its released code run: (1) the corpus directory and
-  language list become selectable and the sweep is written to JSON; (2) two hooked module
-  names that exist in no public version of the model are remapped, and a return-arity
-  mismatch between the capture functions and their call sites is fixed; (3) float32 loading
-  is restored, which that code assumes through a `torch_dtype=None` default whose meaning
-  changed in later `transformers`. The patches change no part of the method.
-  `prep_incline_data.py` rebuilds its evaluation set and parallel corpus, asserting that all
-  languages share one label vector.
+GPU kernels (fp16/bf16 matmuls, SVD, QR) are not bit-deterministic across hardware or library versions, so a rerun
+can differ in the third decimal; the pinned versions stay closest.
 
 ## Cost
 
-One run per model on one 96 GB GPU. The lookup dominates: about 12 hours for Llama-70B and
-10 for DeepSeek-67B (4-bit, step 3), much less for the smaller models; the arms and the probe
-take a fraction of that. Models are
-independent and parallelise across GPUs (`ONLY=... GPU=...`).
+One run per model on one 96 GB GPU. The RoSh layer search dominates: about 12 hours for Llama-3.3-70B and 10 for
+DeepSeek-67B (4-bit, step 3), much less for the smaller models. Models are independent and run in parallel across
+GPUs (`ONLY=... GPU=...`). `make_paper.sh` runs in about 15 minutes on CPU.
+
+## Other code
+
+From an earlier version of the paper, kept for reference and not used for any number in this one: real
+fact-checked claims (`fetch_factcheck*.py`, `build_fc_*.py`, `run_lookup_fc.py`, `run_lookup_aux.py`,
+`eval_transfer.py`, `boot_fc.py`, `boot_cmp.py`, `retranslate_aya.py`, `make_bmsub.py`, `fit_vs_heldout.py`,
+`scripts/run_revision.sh factcheck`), splits 1 and 2 of the re-run (`analyze_rs.py`, `export_rs.py`), mParaRel and
+its split by translation system (`prep_mpararel*.py`, `run_rosh_mt_encorrect.py`), the LSI and INCLINE baselines
+(`run_lsi_baseline.sh`, `collect_*.py`, `prep_incline_data.py`, `baselines/patch_incline*.py`), `find_flips.py`,
+`fig_capture.py`, `rb_native.py`, `leak_check.py` (the appendix overlap table now comes from
+`src/paper/appendix_tables.py`), and `src/tables/` with `scripts/make_tables.sh` (seven languages and the first
+RoSh runs). `scripts/run_main.sh` runs the first fit, the controls at two layers and the probe.
 
 ## Licence
 
-See `LICENSE`. BMLAMA-53, KLAR, mParaRel and the baseline repositories carry their own terms;
-follow those at their source.
+See `LICENSE`. BMLAMA-53, KLAR and the baseline repositories carry their own terms; follow those at their source.
