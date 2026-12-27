@@ -1,0 +1,43 @@
+{
+ "_about": "Per-claim held-out scores behind every RoSh/ORBIT/NLLB number of the ACL paper (decided 23 Dec 2026). RoSh: the October replicate (scores_rs0) for seven models, and a Llama-3.2-3B rerun on 23 Dec on the baselines' software (rs0dec23), so all three methods start from the same unmodified scores. ORBIT: six-language choice (orbit_noar) where it differs. NLLB: NLLB-200-distilled-600M into English, English prompt.",
+ "rosh": {
+  "llama3b": "scores_rs0dec23_llama3b.npz",
+  "mistral7b": "scores_rs0_mistral7b.npz",
+  "gemma9b": "scores_rs0_gemma9b.npz",
+  "mistral24b": "scores_rs0_mistral24b.npz",
+  "gemma27b": "scores_rs0_gemma27b.npz",
+  "qwen32b": "scores_rs0_qwen32b.npz",
+  "llama70b": "scores_rs0_llama70b.npz",
+  "deepseek67b": "scores_rs0_deepseek67b.npz"
+ },
+ "orbit": {
+  "llama3b": "orbit_scores_llama3b_noar.npz",
+  "mistral7b": "orbit_scores_mistral7b.npz",
+  "gemma9b": "orbit_scores_gemma9b.npz",
+  "mistral24b": "orbit_scores_mistral24b_noar.npz",
+  "gemma27b": "orbit_scores_gemma27b_noar.npz",
+  "qwen32b": "orbit_scores_qwen32b.npz",
+  "llama70b": "orbit_scores_llama70b.npz",
+  "deepseek67b": "orbit_scores_deepseek67b_noar.npz"
+ },
+ "orbit_key": {
+  "llama3b": "orbit_noar",
+  "mistral7b": "orbit",
+  "gemma9b": "orbit",
+  "mistral24b": "orbit_noar",
+  "gemma27b": "orbit_noar",
+  "qwen32b": "orbit",
+  "llama70b": "orbit",
+  "deepseek67b": "orbit_noar"
+ },
+ "nllb": {
+  "llama3b": "rb_scores_nllb600_llama3b.npz",
+  "mistral7b": "rb_scores_nllb600_mistral7b.npz",
+  "gemma9b": "rb_scores_nllb600_gemma9b.npz",
+  "mistral24b": "rb_scores_nllb600_mistral24b.npz",
+  "gemma27b": "rb_scores_nllb600_gemma27b.npz",
+  "qwen32b": "rb_scores_nllb600_qwen32b.npz",
+  "llama70b": "rb_scores_nllb600_llama70b.npz",
+  "deepseek67b": "rb_scores_nllb600_deepseek67b.npz"
+ }
+}

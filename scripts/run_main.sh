@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The main experiment for all eight models: lookup (Table 1-2, layers), arms (controls),
-# and the linear probe (Section 5.1). Each model's arms and probe read the recipe that its
-# lookup run writes, so the order matters.
+# The first RoSh fit for all eight models (lookup: the layer stacks the controls and the rotation check reuse),
+# the controls at two layers (not reported in the paper; it reports three, run_paper.sh controls) and the linear
+# probe (Section 3). Each model's arms and probe read the recipe that its lookup run writes, so the order matters.
+# scripts/run_paper.sh runs exactly the paper's steps.
 #
 #   GPU=0 bash scripts/run_main.sh                    # all eight models, one after another
 #   GPU=1 ONLY="llama3b gemma9b" bash scripts/run_main.sh

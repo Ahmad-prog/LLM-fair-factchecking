@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Six-language tables: every headline number without Arabic.
+"""[Not the paper's numbers: this summary reads the first RoSh runs (lookup_<m>.json, RoSh 75%). The paper reports
+ the per-claim rescoring of the same split (RoSh 76%); its tables and numbers come from src/paper/ (scripts/make_paper.sh).]
+
+Six-language tables: every headline number without Arabic.
 
 The paper's languages minus Arabic: pt, pl, de, zh, ru, tr (English is the reference).
 Reads only result files the other scripts write, on CPU, in seconds:

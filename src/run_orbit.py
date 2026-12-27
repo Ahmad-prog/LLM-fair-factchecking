@@ -22,13 +22,19 @@ a first run with lambdas up to 1.5 chose 1.5 on Llama-3B and a test showed the f
 search is two-stage: (a) every layer at the --coarse lambdas (0.1, 1, 10), (b) all --lams at the --top_layers best
 layers of (a); then the edge rule below.
 
-Reported variants (all from the same search):
-  orbit_noar     one layer + one lambda per model chosen by the mean fold-B AUROC WITHOUT Arabic (the paper's
-                 six-language main results; the best layers without Arabic also get the full lambda grid)
+Reported variants (all from the same search; the paper's names in brackets):
+  orbit_noar     [ORBIT, per model] one layer + one lambda per model chosen by the mean fold-B AUROC over the six
+                 languages (Arabic left out; the best layers without Arabic also get the full lambda grid)
   orbit          one layer + one lambda per model chosen by the mean over all non-English languages, Arabic
-                 included (ORBIT's protocol; the paper's seven-language numbers)
+                 included (ORBIT's protocol)
   orbit_grid     the same, but lambda restricted to ORBIT's own grid (<= 0.5)
-  orbit_perlang  layer + lambda chosen per language (RoSh-style freedom; cannot be worse than orbit on fold B)
+  orbit_grid_noar  (--grid_noar) [ORBIT, own grid] lambda <= 0.5, one layer + lambda per model, chosen on the six
+                 languages; for models whose six-language choice equals orbit_grid, the paper uses orbit_grid
+  orbit_perlang_full  (--perlang_full) [ORBIT, per language] layer + lambda chosen per language with a FULL
+                 per-language search: each language gets the full lambda grid at its OWN best stage-(a) layers (by its
+                 own fold-B AUROC), and the edge rule per language (next of --ext_lams at its top layers and chosen
+                 layer while its choice sits at the largest lambda tried for it)
+  orbit_perlang  layer + lambda chosen per language from the per-model search only (not reported)
 English is never shifted, so the gap after = EN AUROC - mean non-EN AUROC after.
 
 Edge rule (added 18 Dec after Llama-3B chose lambda 1.5, the top of the grid): whenever the best lambda of a variant is
@@ -37,6 +43,9 @@ the edge. --resume reuses an earlier run's search scores so only the new lambdas
 
 Writes results/orbit_<tag>.json (search scores, choices, held-out results); with --save_scores also
 results/orbit_scores_<tag>.npz (held-out margins per variant and language).
+
+--date_string pins the date that some chat templates write into the prompt (Llama-3.2-3B and Mistral-Small-24B use
+today's date), e.g. --date_string 21_Dec_2026; without it the prompt carries the day of the run.
 """
 import os, json, time, argparse, warnings
 for _v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMEXPR_NUM_THREADS'):
@@ -64,6 +73,10 @@ ap.add_argument('--save_scores', action='store_true')
 ap.add_argument('--selftest', action='store_true', help='check claim spans and the hook, then exit')
 ap.add_argument('--spans_only', action='store_true', help='compute the claim spans (tokenizer only, no GPU), then exit')
 ap.add_argument('--ext_lams', default='100,200,500', help='if a chosen lambda is the largest tried, try these next, in order')
+ap.add_argument('--date_string', default=None, help='pin the date some chat templates insert (Llama-3.2: "Today Date"); '
+                'underscores for spaces, e.g. 21_Dec_2026, so the prompts match the run being resumed')
+ap.add_argument('--grid_noar', action='store_true', help='add orbit_grid_noar: lambda <= 0.5, one layer + lambda per model, chosen on the six languages (no Arabic)')
+ap.add_argument('--perlang_full', action='store_true', help='add orbit_perlang_full (full per-language search, see above)')
 ap.add_argument('--resume', action='store_true', help='reuse the fold-B search scores of an earlier results/orbit_<tag>.json '
                 'with the same layers/folds (old file copied to results/orbit_v1/); only new configs are run')
 args = ap.parse_args()
@@ -71,6 +84,7 @@ LAMS = sorted(float(x) for x in args.lams.split(','))
 COARSE = sorted(float(x) for x in args.coarse.split(','))
 assert set(COARSE) <= set(LAMS), 'coarse lambdas must be part of --lams'
 ORBIT_GRID_MAX = 0.5
+DATE_KW = {'date_string': args.date_string.replace('_', ' ')} if args.date_string else {}
 
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
@@ -151,7 +165,7 @@ assert getattr(tok, 'is_fast', False), 'claim spans need a fast tokenizer (offse
 # ---------------- claim token spans (tokenizer only, before the model is loaded) ----------------
 def _ids(content):
     e = tok.apply_chat_template([{'role': 'user', 'content': content}], add_generation_prompt=True,
-                                tokenize=True, return_dict=True)['input_ids']
+                                tokenize=True, return_dict=True, **DATE_KW)['input_ids']
     e = e.tolist() if hasattr(e, 'tolist') else list(e)
     return e[0] if e and isinstance(e[0], list) else e
 
@@ -163,7 +177,7 @@ def claim_span(lg, i):
     claim = data[i][lg]
     content = INSTR[lg] + claim
     text = tok.apply_chat_template([{'role': 'user', 'content': content}], add_generation_prompt=True,
-                                   tokenize=False)
+                                   tokenize=False, **DATE_KW)
     ids = _ids(content)
     e = tok(text, add_special_tokens=False, return_offsets_mapping=True)
     if list(e['input_ids']) != list(ids):
@@ -238,7 +252,7 @@ _CM = [None]          # claim-token mask of the batch being run (B x T, bool), s
 
 def enc(idx, lg):
     m = [[{'role': 'user', 'content': INSTR[lg] + data[i][lg]}] for i in idx]
-    e = tok.apply_chat_template(m, add_generation_prompt=True, padding=True, return_tensors='pt', return_dict=True)
+    e = tok.apply_chat_template(m, add_generation_prompt=True, padding=True, return_tensors='pt', return_dict=True, **DATE_KW)
     e = {k: v.to(DEV) for k, v in e.items()}
     T = e['input_ids'].shape[1]
     cm = torch.zeros((len(idx), T), dtype=torch.bool, device=DEV)
@@ -476,7 +490,7 @@ for li in LAYERS:                                     # stage (a): every layer a
     save()
 best_layer = sorted(LAYERS, key=lambda li: -max(np.mean(list(SC[(li, lam)].values())) for lam in COARSE))
 TOP = list(RESUMED_TOP) if RESUMED_TOP else best_layer[:args.top_layers]
-if NOAR != NONEN and NOAR:                            # also the best layers for the selection without Arabic
+if NOAR != NONEN and NOAR and not (args.perlang_full or args.grid_noar):                            # also the best layers for the selection without Arabic
     for li in sorted(LAYERS, key=lambda li: -max(np.mean([SC[(li, lam)][l] for l in NOAR]) for lam in COARSE))[:args.top_layers]:
         if li not in TOP:
             TOP.append(li)
@@ -517,14 +531,59 @@ while True:                                           # edge rule: no chosen lam
 ALL = list(SC)
 choice = dict(orbit=pick(ALL), orbit_grid=pick([k for k in ALL if k[1] <= ORBIT_GRID_MAX + 1e-9]),
               orbit_perlang={lg: pick(ALL, lg) for lg in NONEN}, orbit_noar=pick(ALL, langs=NOAR))
+if args.grid_noar:
+    choice['orbit_grid_noar'] = pick([k for k in ALL if k[1] <= ORBIT_GRID_MAX + 1e-9 and all(l in SC[k] for l in NONEN)], langs=NOAR)
 res['choice'] = choice
 log(f'choice: {json.dumps(choice)}')
+
+if args.perlang_full:                                 # ---------------- full per-language search ----------------
+    def run_cfg_lang(li, lam, lg):
+        d = SC.setdefault((li, lam), {})
+        if lg in d:
+            return
+        set_shift(li, lam * VA[(lg, li)])
+        d[lg] = auroc(margins(lg, B_IDX), y[B_IDX])
+        clear_shift()
+        res['search'][f'{li}_{lam}'] = d
+    TOPL, EXTL = {}, {lg: [] for lg in NONEN}
+    for lg in NONEN:                                  # stage (b) per language: every lambda tried for lg, at lg's best layers
+        TOPL[lg] = sorted(LAYERS, key=lambda li: -max(SC[(li, lam)][lg] for lam in COARSE))[:args.top_layers]
+        lams_l = sorted(set(LAMS) | {k[1] for k in SC if lg in SC[k]})
+        for li in TOPL[lg]:
+            for lam in lams_l:
+                run_cfg_lang(li, lam, lg)
+        log(f'per-language stage b, {lg}: layers {TOPL[lg]} x {len(lams_l)} lambdas')
+        save()
+    for lg in NONEN:                                  # edge rule per language
+        while True:
+            cands = [k for k in SC if lg in SC[k]]
+            c = pick(cands, lg)
+            mx = max(k[1] for k in cands)
+            nxt = [x for x in EXT if x > mx + 1e-9]
+            if c['lam'] < mx - 1e-9:
+                break
+            if not nxt:
+                log(f'WARNING per-language {lg}: choice sits at the largest lambda tried ({mx}), none larger allowed')
+                break
+            for li in sorted(set(TOPL[lg]) | {c['layer']}):
+                run_cfg_lang(li, nxt[0], lg)
+            EXTL[lg].append(nxt[0])
+            log(f'per-language edge rule, {lg}: best lambda {mx} -> tried {nxt[0]}')
+            save()
+    choice['orbit_perlang_full'] = {lg: pick([k for k in SC if lg in SC[k]], lg) for lg in NONEN}
+    res['top_layers_perlang'] = TOPL
+    res['lams_extended_perlang'] = EXTL
+    res['choice'] = choice
+    log(f'choice orbit_perlang_full: {json.dumps(choice["orbit_perlang_full"])}')
+    save()
 
 # ---------------- refit on the whole fit half, score the held-out half once ----------------
 need = {}                                             # lg -> layers whose full-fit vector is needed
 for lg in NONEN:
     need[lg] = sorted({choice['orbit']['layer'], choice['orbit_grid']['layer'], choice['orbit_perlang'][lg]['layer'],
-                       choice['orbit_noar']['layer']})
+                       choice['orbit_noar']['layer']}
+                      | ({choice['orbit_perlang_full'][lg]['layer']} if args.perlang_full else set())
+                      | ({choice['orbit_grid_noar']['layer']} if args.grid_noar else set()))
 cap_en = capture_means('en', tr, sorted({li for v in need.values() for li in v}))
 VF, flipsF = {}, {}
 for lg in NONEN:
@@ -534,10 +593,10 @@ for lg in NONEN:
 res['sign_flips_full'] = flipsF
 OUT = dict(te=te, y=y, **{f'base_te_{l}': base_te[l] for l in LANGS})
 res['heldout'] = {}
-for name in ('orbit', 'orbit_noar', 'orbit_grid', 'orbit_perlang'):
+for name in ('orbit', 'orbit_noar', 'orbit_grid', 'orbit_perlang') + (('orbit_perlang_full',) if args.perlang_full else ()) + (('orbit_grid_noar',) if args.grid_noar else ()):
     per = {}
     for lg in NONEN:
-        ch = choice[name][lg] if name == 'orbit_perlang' else choice[name]
+        ch = choice[name][lg] if name in ('orbit_perlang', 'orbit_perlang_full') else choice[name]
         set_shift(ch['layer'], ch['lam'] * VF[(lg, ch['layer'])])
         m = margins(lg, te)
         clear_shift()

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Experiments added in the revision: the real fact-checked claims (Appendix I), the re-run with
-# per-claim scores and three splits (Appendix Q, with the real-activation figure), the split-overlap
-# check (Appendix A) and every control at three corrected layers (Appendix P, Table 18).
+# Further experiments: real fact-checked claims (not in this paper), the re-run with per-claim scores and three
+# splits (split 0 gives the paper's RoSh numbers; splits 1 and 2 are not reported), the split-overlap check and every
+# control at three layers (Section 5.3). scripts/run_paper.sh runs exactly the paper's steps.
 #
-#   GPU=0 bash scripts/run_revision.sh factcheck     # Appendix I: data, 8 models, bootstrap, diagnostics
-#   GPU=0 bash scripts/run_revision.sh rerun         # Appendix Q: split 0 (8 models) + splits 1, 2 (6 models)
-#   GPU=0 bash scripts/run_revision.sh analyse       # Appendix Q / A numbers and the figure (needs rerun)
-#   GPU=0 bash scripts/run_revision.sh arms3         # Table 18 (needs the main run's results/lookup_<m>.json)
+#   GPU=0 bash scripts/run_revision.sh factcheck     # fact-checked claims: data, 8 models, bootstrap, diagnostics
+#   GPU=0 bash scripts/run_revision.sh rerun         # split 0 (8 models; the paper's RoSh runs) + splits 1, 2 (6 models)
+#   GPU=0 bash scripts/run_revision.sh analyse       # split summaries, overlap check, activation figure (needs rerun)
+#   GPU=0 bash scripts/run_revision.sh arms3         # controls at three layers (needs results/lookup_<m>.json)
 #   ONLY="llama3b gemma9b" restricts the model loop, as in run_main.sh.
 source "$(dirname "$0")/common.sh"
 what=${1:?factcheck | rerun | analyse | arms3}
@@ -25,7 +25,7 @@ factcheck)
   # 2. the whole procedure on the 570 claims, every model
   for m in "${MODELS[@]}"; do lookup_fc fc data/fc_clean_multi.json "$m" || exit 1; done
   $PY src/boot_fc.py; $PY src/boot_cmp.py                 # gap / gain with 95% intervals
-  # 3. the four explanations of Appendix I (Llama-3B, Mistral-7B, Gemma-9B)
+  # 3. four explanations of the fact-checked results (Llama-3B, Mistral-7B, Gemma-9B)
   $PY src/make_bmsub.py                                   # size: 570 BMLAMA claims, same five languages
   for m in llama3b mistral7b; do lookup_fc bmsub data/bm_sub570_5l.json "$m" || exit 1; done
   CUDA_VISIBLE_DEVICES=$GPU $PY src/retranslate_aya.py --bs 16 || exit 1   # translation: Aya round trip
@@ -54,7 +54,7 @@ rerun)
 analyse)
   $PY src/analyze_rs.py                                   # intervals, Holm, splits, 20 controls, argmax
   $PY src/export_rs.py                                    # results/rs_summary.json
-  $PY src/leak_check.py                                   # Appendix A: overlap between the halves
+  $PY src/leak_check.py                                   # overlap between the halves (appendix overlap table)
   CUDA_VISIBLE_DEVICES=$GPU $PY -u src/fig_capture.py     # results/fig_real_rs0_llama3b.npz
   ;;
 arms3)

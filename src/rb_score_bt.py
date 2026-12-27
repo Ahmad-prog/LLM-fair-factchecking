@@ -31,7 +31,9 @@ ap.add_argument('--modes', default='orig,tt,native,eninstr,fc')
 ap.add_argument('--limit', type=int, default=0, help='smoke test: score only this many held-out claims')
 ap.add_argument('--bt', default='data/bm8_backtr.json', help='back-translations used by the tt mode')
 ap.add_argument('--rs_tag', default='', help='model tag of results/scores_rs0_<tag>.npz for the orig check (default: --tag)')
+ap.add_argument('--date_string', default=None, help="pin the date that some chat templates write into the prompt (Llama-3.2-3B and Mistral-Small-24B use today's date), underscores for spaces, e.g. 23_Dec_2026; default: the day of the run")
 args = ap.parse_args()
+DATE_KW = {'date_string': args.date_string.replace('_', ' ')} if args.date_string else {}
 MODES = args.modes.split(',')
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
@@ -137,7 +139,7 @@ def score(msgs, T, F):
     for i in range(0, len(msgs), args.bs):
         m = [[{'role': 'user', 'content': x}] for x in msgs[i:i + args.bs]]
         e = tok.apply_chat_template(m, add_generation_prompt=True, padding=True, return_tensors='pt',
-                                    return_dict=True)
+                                    return_dict=True, **DATE_KW)
         fl = model(**{k: v.to(DEV) for k, v in e.items()}).logits[:, -1, :].float()
         a = fl.argmax(1).cpu().numpy()
         c.append(np.where(np.isin(a, T), 1, np.where(np.isin(a, F), 0, -1)))

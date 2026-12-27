@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Control table (appendix): every arm, averaged over the eight models and seven languages.
+"""[Earlier version of the paper (controls at two layers). This paper: controls at three layers
+ (arms_<m>_d3.json), numbers from src/paper/paper_numbers.py and the table from src/paper/appendix_tables.py.]
+
+Control table (appendix): every arm, averaged over the eight models and seven languages.
 
 Reads results/arms_<tag>.json (from src/run_arms.py) and writes results/arms_table.json.
 Values are held-out AUROC averaged over the seven non-English languages, except the three

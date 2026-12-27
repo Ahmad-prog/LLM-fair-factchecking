@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Every table in the paper from the JSON files the run scripts write. CPU only, seconds.
+# Tables of the EARLIER version of the paper (seven languages, the first RoSh runs), kept for reference.
+# The tables and numbers of this paper: scripts/make_paper.sh.
 source "$(dirname "$0")/common.sh"
-$PY src/tables/make_main_table.py results      # Table 1 and Table 2
-$PY src/tables/make_probe_table.py results     # Section 5.1 and the probe appendix table
+$PY src/tables/make_main_table.py results      # (earlier version)
+$PY src/tables/make_probe_table.py results     # (earlier version)
 $PY src/tables/make_arms_table.py results      # control table, shift / rotation shares
 [ -f results/estimator_check_llama3b.json ] && \
   $PY src/tables/summarize_estimator_check.py results/estimator_check_llama3b.json results/estimator_check_gemma9b.json

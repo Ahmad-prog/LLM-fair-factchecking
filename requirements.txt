@@ -10,6 +10,10 @@ huggingface_hub==1.31.0
 numpy==2.5.3
 datasets==5.0.1             # external benchmarks (mParaRel staging, LSI loader)
 
+# Tables, figures and numbers (scripts/make_paper.sh, CPU); these versions reproduce the paper's tables exactly
+scikit-learn==1.9.1
+matplotlib==3.11.1
+
 # Only for the 4-bit models (Llama-70B is pre-quantised; DeepSeek-67B uses --load_4bit)
 bitsandbytes==0.50.2
 

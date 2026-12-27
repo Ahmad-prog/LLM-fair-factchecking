@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Paired bootstrap for the six-language headline numbers (intervals in the paper). CPU only.
+"""[Superseded by src/paper/boot_final.py, which gives the paper's intervals from the score files listed in
+ paper_results/scores/SOURCES.json.]
+
+Paired bootstrap for the six-language headline numbers (intervals in the paper). CPU only.
 
 For each of the eight models it reads the per-claim held-out scores of
   RoSh   results/scores_rs0_<m>.npz         base_te_<l> (unmodified), d3_te_<l> (three-layer RoSh)

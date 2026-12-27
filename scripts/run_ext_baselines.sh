@@ -5,7 +5,8 @@
 #   GPU=0 bash scripts/run_ext_baselines.sh orbit    # ORBIT, one layer + one lambda per model (and variants)
 #   GPU=0 bash scripts/run_ext_baselines.sh pivot    # NLLB translation of each prompt, then the untouched model
 #   bash scripts/run_ext_baselines.sh table          # RoSh vs ORBIT vs NLLB, with and without Arabic (CPU)
-# Configurations = the paper's external table: KLAR x Qwen3-8B, Llama-3.1-8B, Aya-8B; mParaRel x Aya-8B.
+# The paper reports KLAR x Qwen3-8B, Llama-3.1-8B, Aya-8B without Arabic (Section 5.4; the table: src/paper/klar_bootstrap.py
+# and src/paper/appendix_tables.py). mParaRel x Aya-8B and the 'table' mode belong to an earlier version.
 source "$(dirname "$0")/common.sh"
 what=${1:-}
 CONF=("qwen3_8b Qwen/Qwen3-8B klar" "llama31_8b meta-llama/Llama-3.1-8B klar"

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""RoSh vs ORBIT vs pivot NLLB on KLAR and mParaRel (the paper's external table), with and without Arabic.
+"""[Earlier version of the paper (KLAR and mParaRel, with Arabic). This paper: KLAR without Arabic,
+ src/paper/klar_bootstrap.py and src/paper/appendix_tables.py.]
+
+RoSh vs ORBIT vs pivot NLLB on KLAR and mParaRel (the paper's external table), with and without Arabic.
 
 Reads (run from the repository root):
   results/rosh_klar_<tag>_last.json, results/rosh_mpararel_aya_8b_last.json   (RoSh, as in the paper)
